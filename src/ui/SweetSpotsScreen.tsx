@@ -1,17 +1,20 @@
 import { FACTS, RULES } from '../logic/data';
 import { isExpired } from '../logic/sweetSpots';
 import { todayISO } from '../logic/dates';
-import { Header, routeName } from './bits';
+import { Header, Icon, routeName } from './bits';
 
 export function SweetSpotsScreen() {
   const today = todayISO();
   return (
     <>
-      <Header title="Sweet spots" sub="Low-point plays for Chase points" />
+      <Header title="Sweet spots" sub="low-point plays for Chase points" />
       {RULES.map((r) => {
         const expired = isExpired(r, today);
         return (
           <section key={r.id} className={`card tip ${expired ? 'expired' : ''}`}>
+            <span className="sticker" aria-hidden="true">
+              <Icon name="star" size={18} />
+            </span>
             <h2 className="h3">
               {r.title} {expired && <span className="badge poor">ended {r.validUntil}</span>}
             </h2>
@@ -25,11 +28,11 @@ export function SweetSpotsScreen() {
       })}
 
       <section className="card">
-        <h2 className="h2">Program facts</h2>
+        <h2 className="hand big-hand">program facts</h2>
         <p className="small">
           Chase Travel: {FACTS.portal.baseCpp}¢ a point, Points Boost up to {FACTS.portal.boostMaxCpp}¢. {FACTS.portal.note}
         </p>
-        <h3 className="h3">Airline partners</h3>
+        <h3 className="hand">airline partners</h3>
         <ul className="plain">
           {FACTS.partners.map((p) => (
             <li key={p.id} className="small">

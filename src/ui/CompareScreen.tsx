@@ -7,7 +7,7 @@ import { matchRules } from '../logic/sweetSpots';
 import { FACTS, RULES } from '../logic/data';
 import { fmtDate, todayISO } from '../logic/dates';
 import { SEATS_AERO_URL } from '../logic/links';
-import { BadgeChip, Bean, Ext, Header } from './bits';
+import { BadgeChip, BalanceBar, Bean, Ext, Header, Icon, Says } from './bits';
 
 export function tripLine(t: Trip): string {
   const dates = t.depart ? ` · ${fmtDate(t.depart)}${t.round && t.ret ? `–${fmtDate(t.ret)}` : ''}` : t.round ? ' · round trip' : ' · one-way';
@@ -32,10 +32,9 @@ export function CompareScreen({
   if (!trip) {
     return (
       <>
-        <Header title="Compare" />
+        <Header title="Compare" mood="think" />
         <section className="card empty">
-          <Bean size={72} />
-          <p>No trip yet. Price one first, then Fly-Bean ranks your options here.</p>
+          <Says mood="think">No trip yet! Pick a place and a price, and I'll do the points math.</Says>
           <button className="btn pri" onClick={onNewTrip}>
             Price a trip
           </button>
@@ -60,18 +59,25 @@ export function CompareScreen({
 
   return (
     <>
-      <Header title="Compare" sub={<span className="num">{tripLine(trip)}</span>} />
-      <div className="sum">
-        <span>Ranked by cents per point</span>
-        <span className="num">Balance {fmtPts(settings.balance)}</span>
-      </div>
+      <Header
+        title="Compare"
+        mood={!result.best ? 'sleepy' : result.best.badge === 'good' ? 'wow' : 'happy'}
+        sub={<span className="num">{tripLine(trip)}</span>}
+      />
 
       <Verdict best={result.best} options={result.options} trip={trip} poor={settings.thresholds.poor} />
 
-      {result.options.map((o) => (
+      <div className="sum">
+        <span className="hand">ranked by ¢ per point</span>
+        <span className="num">you have {fmtPts(settings.balance)}</span>
+      </div>
+
+      {result.options.map((o, i) => (
         <OptionRow
           key={o.id}
           o={o}
+          rank={i + 1}
+          balance={settings.balance}
           best={o.id === result.best?.id}
           people={people}
           editing={editing === o.id}
@@ -100,8 +106,8 @@ export function CompareScreen({
 
       {result.check.length > 0 && (
         <section className="card">
-          <h2 className="h2">Check these too</h2>
-          <p className="muted small">These partners fly the route but price by date. Look up the miles, then type them in to rank them.</p>
+          <h2 className="hand big-hand">check these too</h2>
+          <p className="muted small">These partners fly the route but price by date. Look up the miles, type them in, and they join the ranking.</p>
           {result.check.map((c) => (
             <CheckRow
               key={c.partner.id}
@@ -118,12 +124,16 @@ export function CompareScreen({
       )}
 
       <p className="warn" role="note">
-        Check award seats before you transfer. Transfers can't be undone and can take up to 7 business days.
+        <b>Psst:</b> check award seats before you transfer. Transfers can't be undone and can take up to 7 business days.
       </p>
 
+      {rules.length > 0 && <p className="hand big-hand pad">sweet spots for this trip</p>}
       {rules.map((r) => (
         <section key={r.id} className="card tip">
-          <h2 className="h3">Sweet spot: {r.title}</h2>
+          <span className="sticker" aria-hidden="true">
+            <Icon name="star" size={18} />
+          </span>
+          <h2 className="h3">{r.title}</h2>
           <p className="small">{r.summary}</p>
           <p className="muted xsmall">
             Last checked {r.verified} · <a href={r.source} target="_blank" rel="noopener noreferrer">source</a>
@@ -145,31 +155,42 @@ function Verdict({ best, options, trip, poor }: { best: Option | null; options: 
   if (best) {
     const saved = (trip.cashCents - best.taxCentsPerPerson) * trip.travelers;
     return (
-      <section className="card verdict" aria-live="polite">
-        <p className="label">Best use of points</p>
-        <p className="big">{best.name}</p>
-        <p className="small">
-          <span className="num">{fmtPts(best.chaseToMove)}</span> Chase points cover <span className="num">{fmtUsd(saved)}</span> of
-          fare at <span className="num">{fmtCpp(best.cpp)}</span> each.
-          {best.source === 'estimate' && best.id !== 'portal' && ' Estimate: check seats first.'}
-        </p>
+      <section className="verdict" aria-live="polite">
+        <div className="verdict-main">
+          <p className="hand">{best.badge === 'good' ? 'ooh, nice one!' : 'best use of points'}</p>
+          <p className="big">{best.name}</p>
+          <p className="small">
+            <span className="num">{fmtPts(best.chaseToMove)}</span> Chase points cover <span className="num">{fmtUsd(saved)}</span> of fare.
+            {best.source === 'estimate' && best.id !== 'portal' && ' Estimate, so check seats first.'}
+          </p>
+        </div>
+        <div className="verdict-stub">
+          <span className="num cpp-big">{fmtCpp(best.cpp)}</span>
+          <span className="xsmall">a point</span>
+          <Bean size={34} mood={best.badge === 'good' ? 'wow' : 'happy'} />
+        </div>
       </section>
     );
   }
   const anyBetter = options.some((o) => o.badge !== 'poor');
   return (
-    <section className="card verdict cash" aria-live="polite">
-      <p className="label">Best move</p>
-      <p className="big">Pay cash, keep your points</p>
-      <p className="small">
-        {anyBetter ? "Your balance doesn't cover the better options." : `Nothing here reaches ${fmtCpp(poor)} a point.`}
-      </p>
+    <section className="verdict cash" aria-live="polite">
+      <div className="verdict-main">
+        <p className="hand">save them for later</p>
+        <p className="big">Pay cash, keep your points</p>
+        <p className="small">{anyBetter ? "Your balance doesn't cover the better options." : `Nothing here reaches ${fmtCpp(poor)} a point.`}</p>
+      </div>
+      <div className="verdict-stub">
+        <Bean size={44} mood="sleepy" />
+      </div>
     </section>
   );
 }
 
 function OptionRow({
   o,
+  rank,
+  balance,
   best,
   people,
   editing,
@@ -177,6 +198,8 @@ function OptionRow({
   editor,
 }: {
   o: Option;
+  rank: number;
+  balance: number;
   best: boolean;
   people: number;
   editing: boolean;
@@ -184,11 +207,14 @@ function OptionRow({
   editor: React.ReactNode;
 }) {
   const portal = o.id === 'portal';
-  const tag = o.source === 'entered' ? 'you entered' : portal ? 'base rate' : 'estimate · check space';
+  const tag = o.source === 'entered' ? 'you entered this' : portal ? 'base rate' : 'estimate · check space';
   return (
     <article className={`card opt ${best ? 'best' : ''}`}>
-      {best && <p className="tag">Best value</p>}
+      {best && <span className="ribbon">best pick</span>}
       <div className="opt-head">
+        <span className="rank num" aria-label={`Rank ${rank}`}>
+          {rank}
+        </span>
         <h2 className="name">{o.name}</h2>
         <p className="pts num">
           {fmtPts(o.milesPerPerson)}
@@ -208,6 +234,7 @@ function OptionRow({
           {portal ? 'Uses' : 'Transfer'} {fmtPts(o.chaseToMove)} · {o.affordable ? `${fmtPts(o.left)} left` : `short ${fmtPts(-o.left)}`}
         </span>
       </div>
+      <BalanceBar use={o.chaseToMove} balance={balance} />
       <div className="actions">
         <Ext href={o.bookUrl} className="btn small sec">
           {portal ? 'Chase Travel' : 'Check space'}

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { Cabin, Settings, Trip } from '../logic/types';
-import { AIRPORTS, describeRoute, findAirport } from '../logic/geo';
+import { describeRoute, findPlace } from '../logic/geo';
 import { centsToText, parseDollars } from '../logic/money';
 import { googleFlightsUrl } from '../logic/links';
-import { Ext, Header } from './bits';
+import { Bean, Ext, Header, Icon } from './bits';
+import { PlacePicker } from './PlacePicker';
 
 export interface Draft {
   id: string | null; // set once compared, so editing updates the same saved trip
@@ -43,10 +44,12 @@ export const draftFromTrip = (t: Trip): Draft => ({
 
 const CABINS: { id: Cabin; label: string }[] = [
   { id: 'economy', label: 'Economy' },
-  { id: 'premium', label: 'Premium economy' },
+  { id: 'premium', label: 'Premium' },
   { id: 'business', label: 'Business' },
   { id: 'first', label: 'First' },
 ];
+
+const POPULAR = ['NYC', 'MCO', 'LAX', 'LAS', 'CUN', 'SJU', 'LON', 'PAR'];
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
 
@@ -62,26 +65,34 @@ export function TripScreen({
   onCompare: (t: Trip) => void;
 }) {
   const [error, setError] = useState('');
+  // With no destination yet, the "where to?" search starts open, but without popping the keyboard.
+  const [picking, setPickingState] = useState<'from' | 'to' | null>(() => (draft.to ? null : 'to'));
+  const [tapped, setTapped] = useState(false);
+  const setPicking = (p: 'from' | 'to' | null) => {
+    setTapped(true);
+    setPickingState(p);
+  };
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
 
   const route = describeRoute(draft.from, draft.to);
-  const unknown = [draft.from, draft.to].filter((c) => c.trim().length === 3 && !findAirport(c)).map((c) => c.toUpperCase());
-  const canSearch = draft.from.trim().length === 3 && draft.to.trim().length === 3;
+  const from = findPlace(draft.from);
+  const to = findPlace(draft.to);
+  const unknown = [draft.from, draft.to].filter((c) => c && !findPlace(c));
+  const ready = draft.from.length >= 3 && draft.to.length >= 3;
 
   const compare = () => {
     const cashCents = parseDollars(draft.cash);
-    if (!canSearch) return setError('Enter both airports as 3-letter codes.');
-    if (cashCents === null || cashCents <= 0) return setError('Enter the cash price per person, like 389 or 389.50.');
+    if (!ready) return setError('Pick where you are flying from and to first.');
+    if (cashCents === null || cashCents <= 0) return setError('Type the cash price per person, like 389 or 389.50.');
     if (draft.round && draft.depart && draft.ret && draft.ret < draft.depart) return setError('The return date is before the departure date.');
     setError('');
     const now = new Date().toISOString();
-    const id = draft.id ?? newId();
     onCompare({
-      id,
+      id: draft.id ?? newId(),
       createdAt: now,
       updatedAt: now,
-      from: draft.from.trim().toUpperCase(),
-      to: draft.to.trim().toUpperCase(),
+      from: draft.from,
+      to: draft.to,
       round: draft.round,
       depart: draft.depart,
       ret: draft.round ? draft.ret : '',
@@ -93,122 +104,140 @@ export function TripScreen({
     });
   };
 
+  const pick = (code: string) => {
+    if (picking === 'from') setDraft({ ...draft, from: code });
+    else setDraft({ ...draft, to: code });
+    setPicking(null);
+    setError('');
+  };
+
   return (
     <>
-      <Header title="Fly-Bean" sub="Where are we hopping?" />
+      <Header title="Fly-Bean" sub="where are we hopping?" />
 
-      <section className="card">
-        <div className="grid2">
-          <label>
-            <span className="label">From</span>
-            <input
-              className="field code"
-              value={draft.from}
-              maxLength={3}
-              list="airports"
-              autoCapitalize="characters"
-              onChange={(e) => set('from', e.target.value.toUpperCase())}
-            />
-          </label>
-          <label>
-            <span className="label">To</span>
-            <input
-              className="field code"
-              value={draft.to}
-              maxLength={3}
-              list="airports"
-              placeholder="LAX"
-              autoCapitalize="characters"
-              onChange={(e) => set('to', e.target.value.toUpperCase())}
-            />
-          </label>
-        </div>
-        <div className="chips" aria-label="Home airports">
-          {settings.homeAirports.map((code) => (
-            <button key={code} className={`chip ${draft.from === code ? 'on' : ''}`} onClick={() => set('from', code)}>
-              {code}
-            </button>
-          ))}
+      <section className="ticket" aria-label="Route">
+        <div className="ends">
           <button
-            className="chip"
+            className={`end ${picking === 'from' ? 'picking' : ''}`}
+            aria-label={`From: ${from ? `${from.city} (${from.code})` : draft.from || 'not set'}. Change`}
+            onClick={() => setPicking(picking === 'from' ? null : 'from')}
+          >
+            <span className="hand">from</span>
+            <span className="code">{draft.from || '···'}</span>
+            <span className="city">{from ? from.city : draft.from ? 'unknown airport' : 'tap to pick'}</span>
+          </button>
+
+          <div className="path" aria-hidden="true">
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none">
+              <path d="M4 34 Q50 -6 96 34" fill="none" stroke="#4a548f" strokeWidth="2" strokeDasharray="1 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <span className="flyer">
+              <Bean size={30} mood={ready ? 'wow' : 'happy'} />
+            </span>
+          </div>
+
+          <button
+            className={`end right ${picking === 'to' ? 'picking' : ''}`}
+            aria-label={`To: ${to ? `${to.city} (${to.code})` : draft.to || 'not set'}. Change`}
+            onClick={() => setPicking(picking === 'to' ? null : 'to')}
+          >
+            <span className="hand">to</span>
+            <span className={`code ${draft.to ? '' : 'unset'}`}>{draft.to || '?'}</span>
+            <span className="city">{to ? to.city : draft.to ? 'unknown airport' : 'where to?'}</span>
+          </button>
+        </div>
+
+        <div className="stub">
+          <span className="muted small num">
+            {route.miles !== null ? `${route.miles.toLocaleString('en-US')} miles as the bean flies` : 'pick a city, airport or country'}
+          </span>
+          <button
+            className="icon-btn swap"
             aria-label="Swap from and to"
+            disabled={!draft.from && !draft.to}
             onClick={() => setDraft({ ...draft, from: draft.to, to: draft.from })}
           >
-            ⇄ swap
+            <Icon name="swap" size={18} />
           </button>
         </div>
-        {route.miles !== null && (
-          <p className="muted small num">
-            {route.from!.city} → {route.to!.city} · {route.miles.toLocaleString('en-US')} miles nonstop
-          </p>
-        )}
-        {unknown.length > 0 && (
-          <p className="note small">
-            Fly-Bean doesn't know {unknown.join(' or ')} yet, so it can only price the Chase portal. You can still type in partner prices.
-          </p>
-        )}
-        <datalist id="airports">
-          {AIRPORTS.map((a) => (
-            <option key={a.code} value={a.code}>
-              {a.city}
-            </option>
-          ))}
-        </datalist>
       </section>
 
+      {picking && (
+        <PlacePicker
+          key={picking}
+          side={picking}
+          autoFocus={tapped}
+          quick={picking === 'to' ? POPULAR.filter((c) => c !== draft.from) : settings.homeAirports}
+          quickTitle={picking === 'to' ? 'popular picks' : 'your airports'}
+          onPick={pick}
+          onClose={() => setPicking(null)}
+        />
+      )}
+
+      {unknown.length > 0 && (
+        <p className="note small pad">
+          Fly-Bean doesn't know {unknown.join(' or ')} yet, so it can only price the Chase portal. You can still type in partner prices.
+        </p>
+      )}
+
       <section className="card">
+        <p className="hand">when?</p>
         <div className="seg" role="group" aria-label="Trip type">
           <button className={!draft.round ? 'on' : ''} aria-pressed={!draft.round} onClick={() => set('round', false)}>
-            One-way
+            one-way
           </button>
           <button className={draft.round ? 'on' : ''} aria-pressed={draft.round} onClick={() => set('round', true)}>
-            Round trip
+            round trip
           </button>
         </div>
         <div className="grid2">
           <label>
-            <span className="label">Leave</span>
+            <span className="label">leave</span>
             <input className="field num" type="date" value={draft.depart} onChange={(e) => set('depart', e.target.value)} />
           </label>
           {draft.round && (
             <label>
-              <span className="label">Return</span>
+              <span className="label">come home</span>
               <input className="field num" type="date" value={draft.ret} min={draft.depart || undefined} onChange={(e) => set('ret', e.target.value)} />
             </label>
           )}
         </div>
-        <div className="grid2">
-          <div>
-            <span className="label" id="trav">Travelers</span>
-            <div className="stepper" role="group" aria-labelledby="trav">
-              <button aria-label="One fewer traveler" disabled={draft.travelers <= 1} onClick={() => set('travelers', draft.travelers - 1)}>
-                −
-              </button>
-              <span className="num" aria-live="polite">{draft.travelers}</span>
-              <button aria-label="One more traveler" disabled={draft.travelers >= 9} onClick={() => set('travelers', draft.travelers + 1)}>
-                +
-              </button>
-            </div>
-          </div>
-          <label>
-            <span className="label">Cabin</span>
-            <select className="field" value={draft.cabin} onChange={(e) => set('cabin', e.target.value as Cabin)}>
-              {CABINS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
+      </section>
+
+      <section className="card">
+        <p className="hand" id="who">who's going?</p>
+        <div className="who" role="group" aria-labelledby="who">
+          <button className="icon-btn round" aria-label="One fewer traveler" disabled={draft.travelers <= 1} onClick={() => set('travelers', draft.travelers - 1)}>
+            −
+          </button>
+          <span className="beans" aria-live="polite">
+            {Array.from({ length: draft.travelers }, (_, i) => (
+              <Bean key={i} size={draft.travelers > 5 ? 22 : 28} mood={i === 0 ? 'happy' : 'wow'} />
+            ))}
+            <span className="sr">
+              {draft.travelers} {draft.travelers === 1 ? 'traveler' : 'travelers'}
+            </span>
+          </span>
+          <button className="icon-btn round" aria-label="One more traveler" disabled={draft.travelers >= 9} onClick={() => set('travelers', draft.travelers + 1)}>
+            +
+          </button>
         </div>
-        {draft.cabin !== 'economy' && <p className="note small">Fly-Bean only estimates economy. For this cabin, type in the prices you find.</p>}
+        <div className="chips" role="group" aria-label="Cabin">
+          {CABINS.map((c) => (
+            <button key={c.id} className={`chip ${draft.cabin === c.id ? 'on' : ''}`} aria-pressed={draft.cabin === c.id} onClick={() => set('cabin', c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        {draft.cabin !== 'economy' && <p className="note xsmall">Fly-Bean only estimates economy. For this cabin, type in the prices you find.</p>}
       </section>
 
       <section className="card">
         <label>
-          <span className="label">Cash price per person (whole trip)</span>
-          <div className="money">
-            <span aria-hidden="true">$</span>
+          <span className="hand">cash price, per person</span>
+          <span className="price-tag">
+            <span className="hole" aria-hidden="true" />
+            <span className="dollar" aria-hidden="true">$</span>
             <input
               className="price num"
               inputMode="decimal"
@@ -217,14 +246,14 @@ export function TripScreen({
               onChange={(e) => set('cash', e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && compare()}
             />
-          </div>
+          </span>
         </label>
-        <p className="muted small">Find it on Google Flights, then type it here.</p>
-        {canSearch ? (
-          <Ext href={googleFlightsUrl(draft)}>Open in Google Flights</Ext>
+        <p className="muted xsmall">The whole trip, from Google Flights.</p>
+        {ready ? (
+          <Ext href={googleFlightsUrl(draft)}>Find it on Google Flights</Ext>
         ) : (
           <button className="btn sec" disabled>
-            Open in Google Flights
+            Find it on Google Flights
           </button>
         )}
       </section>
@@ -235,11 +264,11 @@ export function TripScreen({
         </p>
       )}
       <button className="btn pri" onClick={compare}>
-        Compare with points
+        Compare with points <Icon name="plane" size={18} />
       </button>
       {draft.id && (
         <button className="btn ghost" onClick={() => setDraft({ ...emptyDraft(settings) })}>
-          Start a new trip
+          start a new trip
         </button>
       )}
     </>

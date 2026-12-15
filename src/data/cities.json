@@ -1,0 +1,8 @@
+[
+  { "code": "NYC", "city": "New York", "country": "United States", "airports": ["JFK", "LGA", "EWR"] },
+  { "code": "LON", "city": "London", "country": "United Kingdom", "airports": ["LHR", "LGW"] },
+  { "code": "PAR", "city": "Paris", "country": "France", "airports": ["CDG", "ORY"] },
+  { "code": "TYO", "city": "Tokyo", "country": "Japan", "airports": ["HND", "NRT"] },
+  { "code": "CHI", "city": "Chicago", "country": "United States", "airports": ["ORD", "MDW"] },
+  { "code": "WAS", "city": "Washington, D.C.", "country": "United States", "airports": ["DCA", "IAD", "BWI"] }
+]

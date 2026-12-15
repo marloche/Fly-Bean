@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIRPORTS, describeRoute, distanceMiles, findAirport, routeKey } from './geo';
+import { AIRPORTS, CITIES, describeRoute, distanceMiles, findAirport, routeKey, searchPlaces } from './geo';
 import { centsToText, fmtCpp, parseDollars, parseWhole } from './money';
 import { activeBonus, badgeFor, bandPoints, chasePointsFor, compare, cpp, roundUpTo } from './points';
 import { isExpired, matchRules } from './sweetSpots';
@@ -71,6 +71,39 @@ describe('geo', () => {
   });
   it('returns no key for unknown airports', () => {
     expect(describeRoute('FLL', 'XXX')).toMatchObject({ key: null, miles: null });
+  });
+});
+
+describe('place search', () => {
+  const codes = (q: string, n = 3) => searchPlaces(q).slice(0, n).map((p) => p.code);
+
+  it('finds airports by city name, code, nickname or country', () => {
+    expect(codes('los angeles', 1)).toEqual(['LAX']);
+    expect(codes('lax', 1)).toEqual(['LAX']);
+    expect(codes('disney', 1)).toEqual(['MCO']);
+    expect(codes('jamaica', 1)).toEqual(['MBJ']);
+    expect(codes('hawaii', 2).sort()).toEqual(['HNL', 'OGG']);
+  });
+  it('ignores accents and case', () => {
+    expect(codes('CANCÚN', 1)).toEqual(['CUN']);
+    expect(codes('sao paulo', 1)).toEqual(['GRU']);
+  });
+  it('puts the all-airports city group first', () => {
+    expect(codes('new york', 3)).toEqual(['NYC', 'JFK', 'LGA']);
+    expect(codes('paris', 1)).toEqual(['PAR']);
+  });
+  it('returns nothing for empty or unknown text', () => {
+    expect(searchPlaces('   ')).toEqual([]);
+    expect(searchPlaces('zzzzqq')).toEqual([]);
+  });
+  it('prices a city group from its first airport', () => {
+    const r = describeRoute('FLL', 'NYC');
+    expect(r.key).toBe('NA-NA');
+    expect(r.miles).toBe(distanceMiles(findAirport('FLL')!, findAirport('JFK')!));
+    expect(decodeURIComponent(googleFlightsUrl(trip({ to: 'NYC' })))).toContain('to New York on');
+  });
+  it('only groups airports that exist', () => {
+    for (const c of CITIES) for (const a of c.airports) expect(AIRPORTS.some((x) => x.code === a), `${c.code} ${a}`).toBe(true);
   });
 });
 
@@ -254,8 +287,8 @@ describe('data files', () => {
           expect(max).toEqual([...max].sort((a, b) => a - b));
         }
   });
-  it('list each airport once', () => {
-    const codes = AIRPORTS.map((a) => a.code);
+  it('list each airport and city code once', () => {
+    const codes = [...AIRPORTS, ...CITIES].map((a) => a.code);
     expect(new Set(codes).size).toBe(codes.length);
   });
 });

@@ -6,14 +6,15 @@ import { CompareScreen } from './CompareScreen';
 import { SweetSpotsScreen } from './SweetSpotsScreen';
 import { SavedScreen } from './SavedScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { Bean, Icon, Sky } from './bits';
 
 type Tab = 'trip' | 'compare' | 'spots' | 'saved' | 'settings';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'trip', label: 'Trip' },
-  { id: 'compare', label: 'Compare' },
-  { id: 'spots', label: 'Sweet spots' },
-  { id: 'saved', label: 'Saved' },
-  { id: 'settings', label: 'Settings' },
+const TABS: { id: Tab; label: string; icon: 'plane' | 'scale' | 'star' | 'heart' | 'gear' }[] = [
+  { id: 'trip', label: 'Trip', icon: 'plane' },
+  { id: 'compare', label: 'Compare', icon: 'scale' },
+  { id: 'spots', label: 'Sweet spots', icon: 'star' },
+  { id: 'saved', label: 'Saved', icon: 'heart' },
+  { id: 'settings', label: 'Settings', icon: 'gear' },
 ];
 
 export interface Toast {
@@ -68,6 +69,7 @@ export function App() {
 
   return (
     <div className="app">
+      <Sky />
       <main ref={main} className="screen">
         {tab === 'trip' && (
           <TripScreen
@@ -128,6 +130,7 @@ export function App() {
 
       {toast && (
         <div className="toast" role="status">
+          <Bean size={26} mood="happy" />
           <span>{toast.text}</span>
           {toast.undo && (
             <button
@@ -146,7 +149,8 @@ export function App() {
       <nav className="nav" aria-label="Screens">
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
-            {t.label}
+            <Icon name={t.icon} size={22} />
+            <span>{t.label}</span>
           </button>
         ))}
       </nav>
