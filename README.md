@@ -32,7 +32,7 @@ All program facts live in `src/data/`, not in the logic:
 
 - `program-facts.json`: partners, ratios, portal value, thresholds, and per-route pricing. Each estimate has a `source` and a `verified` date. Route keys are two zones sorted A–Z, like `EU-NA`.
 - `sweet-spots.json`: the rules shown on Compare and Sweet spots. Each needs `source` and `verified`; add `validUntil` for monthly promos so they drop off by themselves.
-- `airports.json`: `[code, city, country, lat, lon, zone, aliases]`. Zones: NA, PAC, CAR, SA, EU, ME, ASIA, OCE. `aliases` are extra search words, like `["Disney"]` for MCO.
+- `airports.json`: `[code, city, country, lat, lon, zone, aliases]`. Zones: NA, PAC, CAR, SA, EU, ME, ASIA, OCE. `aliases` is one string of extra search words, like `"disney world universal florida"` for MCO.
 - `cities.json`: city groups that search all their airports at once, like NYC = JFK, LGA, EWR. Each code must be a real airport in `airports.json`.
 
 `npm test` checks the files: canonical route keys, sources and dates present, bands in order, no duplicate airports, city groups point at real airports.
