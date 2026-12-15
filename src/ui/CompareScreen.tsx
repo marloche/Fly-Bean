@@ -1,0 +1,333 @@
+import { useState } from 'react';
+import type { CheckItem, Option, PriceOverride, Settings, Trip } from '../logic/types';
+import { compare } from '../logic/points';
+import { describeRoute } from '../logic/geo';
+import { centsToText, fmtCpp, fmtPts, fmtUsd, parseDollars, parseWhole } from '../logic/money';
+import { matchRules } from '../logic/sweetSpots';
+import { FACTS, RULES } from '../logic/data';
+import { fmtDate, todayISO } from '../logic/dates';
+import { SEATS_AERO_URL } from '../logic/links';
+import { BadgeChip, Bean, Ext, Header } from './bits';
+
+export function tripLine(t: Trip): string {
+  const dates = t.depart ? ` · ${fmtDate(t.depart)}${t.round && t.ret ? `–${fmtDate(t.ret)}` : ''}` : t.round ? ' · round trip' : ' · one-way';
+  return `${t.from} → ${t.to}${dates} · ${fmtUsd(t.cashCents)} cash${t.travelers > 1 ? ` · ${t.travelers} travelers` : ''}`;
+}
+
+export function CompareScreen({
+  trip,
+  settings,
+  onChange,
+  onNewTrip,
+  onEditTrip,
+}: {
+  trip: Trip | null;
+  settings: Settings;
+  onChange: (t: Trip) => void;
+  onNewTrip: () => void;
+  onEditTrip: (t: Trip) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+
+  if (!trip) {
+    return (
+      <>
+        <Header title="Compare" />
+        <section className="card empty">
+          <Bean size={72} />
+          <p>No trip yet. Price one first, then Fly-Bean ranks your options here.</p>
+          <button className="btn pri" onClick={onNewTrip}>
+            Price a trip
+          </button>
+        </section>
+      </>
+    );
+  }
+
+  const today = todayISO();
+  const route = describeRoute(trip.from, trip.to);
+  const result = compare(trip, route, FACTS, settings, today);
+  const rules = matchRules(RULES, { key: route.key, miles: route.miles, cabin: trip.cabin }, today);
+  const people = trip.travelers;
+
+  const setOverride = (id: string, o: PriceOverride | null) => {
+    const overrides = { ...trip.overrides };
+    if (o) overrides[id] = o;
+    else delete overrides[id];
+    onChange({ ...trip, overrides });
+    setEditing(null);
+  };
+
+  return (
+    <>
+      <Header title="Compare" sub={<span className="num">{tripLine(trip)}</span>} />
+      <div className="sum">
+        <span>Ranked by cents per point</span>
+        <span className="num">Balance {fmtPts(settings.balance)}</span>
+      </div>
+
+      <Verdict best={result.best} options={result.options} trip={trip} poor={settings.thresholds.poor} />
+
+      {result.options.map((o) => (
+        <OptionRow
+          key={o.id}
+          o={o}
+          best={o.id === result.best?.id}
+          people={people}
+          editing={editing === o.id}
+          onEdit={() => setEditing(editing === o.id ? null : o.id)}
+          editor={
+            o.id === 'portal' ? (
+              <BoostEditor
+                value={trip.boostCpp}
+                onSave={(boostCpp) => {
+                  onChange({ ...trip, boostCpp });
+                  setEditing(null);
+                }}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
+              <PriceEditor
+                round={trip.round}
+                value={trip.overrides[o.id]}
+                onSave={(v) => setOverride(o.id, v)}
+                onCancel={() => setEditing(null)}
+              />
+            )
+          }
+        />
+      ))}
+
+      {result.check.length > 0 && (
+        <section className="card">
+          <h2 className="h2">Check these too</h2>
+          <p className="muted small">These partners fly the route but price by date. Look up the miles, then type them in to rank them.</p>
+          {result.check.map((c) => (
+            <CheckRow
+              key={c.partner.id}
+              c={c}
+              editing={editing === c.partner.id}
+              onEdit={() => setEditing(editing === c.partner.id ? null : c.partner.id)}
+              editor={<PriceEditor round={trip.round} value={undefined} onSave={(v) => setOverride(c.partner.id, v)} onCancel={() => setEditing(null)} />}
+            />
+          ))}
+          <Ext href={SEATS_AERO_URL} className="btn small sec">
+            Search award seats on seats.aero
+          </Ext>
+        </section>
+      )}
+
+      <p className="warn" role="note">
+        Check award seats before you transfer. Transfers can't be undone and can take up to 7 business days.
+      </p>
+
+      {rules.map((r) => (
+        <section key={r.id} className="card tip">
+          <h2 className="h3">Sweet spot: {r.title}</h2>
+          <p className="small">{r.summary}</p>
+          <p className="muted xsmall">
+            Last checked {r.verified} · <a href={r.source} target="_blank" rel="noopener noreferrer">source</a>
+          </p>
+        </section>
+      ))}
+
+      <button className="btn sec" onClick={() => onEditTrip(trip)}>
+        Edit this trip
+      </button>
+      <p className="muted xsmall fine">
+        Estimates from published charts and typical values, not financial advice. Facts last reviewed {FACTS.lastReviewed}.
+      </p>
+    </>
+  );
+}
+
+function Verdict({ best, options, trip, poor }: { best: Option | null; options: Option[]; trip: Trip; poor: number }) {
+  if (best) {
+    const saved = (trip.cashCents - best.taxCentsPerPerson) * trip.travelers;
+    return (
+      <section className="card verdict" aria-live="polite">
+        <p className="label">Best use of points</p>
+        <p className="big">{best.name}</p>
+        <p className="small">
+          <span className="num">{fmtPts(best.chaseToMove)}</span> Chase points cover <span className="num">{fmtUsd(saved)}</span> of
+          fare at <span className="num">{fmtCpp(best.cpp)}</span> each.
+          {best.source === 'estimate' && best.id !== 'portal' && ' Estimate: check seats first.'}
+        </p>
+      </section>
+    );
+  }
+  const anyBetter = options.some((o) => o.badge !== 'poor');
+  return (
+    <section className="card verdict cash" aria-live="polite">
+      <p className="label">Best move</p>
+      <p className="big">Pay cash, keep your points</p>
+      <p className="small">
+        {anyBetter ? "Your balance doesn't cover the better options." : `Nothing here reaches ${fmtCpp(poor)} a point.`}
+      </p>
+    </section>
+  );
+}
+
+function OptionRow({
+  o,
+  best,
+  people,
+  editing,
+  onEdit,
+  editor,
+}: {
+  o: Option;
+  best: boolean;
+  people: number;
+  editing: boolean;
+  onEdit: () => void;
+  editor: React.ReactNode;
+}) {
+  const portal = o.id === 'portal';
+  const tag = o.source === 'entered' ? 'you entered' : portal ? 'base rate' : 'estimate · check space';
+  return (
+    <article className={`card opt ${best ? 'best' : ''}`}>
+      {best && <p className="tag">Best value</p>}
+      <div className="opt-head">
+        <h2 className="name">{o.name}</h2>
+        <p className="pts num">
+          {fmtPts(o.milesPerPerson)}
+          {o.taxCentsPerPerson > 0 && ` + ${fmtUsd(o.taxCentsPerPerson)}`}
+        </p>
+      </div>
+      <p className="sub">
+        {o.sub}
+        {people > 1 && ' · per person'}
+      </p>
+      <p className={`tagline ${o.source}`}>{tag}</p>
+      {o.note && o.source === 'estimate' && <p className="muted xsmall">{o.note}</p>}
+      {o.warning && <p className="note xsmall">{o.warning}</p>}
+      <div className="meta">
+        <BadgeChip badge={o.badge} cpp={o.cpp} />
+        <span className={`num ${o.affordable ? '' : 'short'}`}>
+          {portal ? 'Uses' : 'Transfer'} {fmtPts(o.chaseToMove)} · {o.affordable ? `${fmtPts(o.left)} left` : `short ${fmtPts(-o.left)}`}
+        </span>
+      </div>
+      <div className="actions">
+        <Ext href={o.bookUrl} className="btn small sec">
+          {portal ? 'Chase Travel' : 'Check space'}
+        </Ext>
+        <button className="btn small ghost" aria-expanded={editing} onClick={onEdit}>
+          {portal ? 'Enter a Boost' : 'Edit price'}
+        </button>
+      </div>
+      {editing && editor}
+    </article>
+  );
+}
+
+function CheckRow({ c, editing, onEdit, editor }: { c: CheckItem; editing: boolean; onEdit: () => void; editor: React.ReactNode }) {
+  return (
+    <div className="check">
+      <div className="check-head">
+        <div>
+          <p className="name">{c.partner.name}</p>
+          <p className="muted xsmall">
+            {c.partner.ratio}:1 · {c.partner.program}
+            {c.hint && ` · ${c.hint}`}
+          </p>
+          {c.partner.statusNote && <p className="note xsmall">{c.partner.statusNote}</p>}
+        </div>
+      </div>
+      <div className="actions">
+        <Ext href={c.partner.bookUrl} className="btn small sec">
+          Check price
+        </Ext>
+        <button className="btn small ghost" aria-expanded={editing} onClick={onEdit}>
+          Enter price
+        </button>
+      </div>
+      {editing && editor}
+    </div>
+  );
+}
+
+function PriceEditor({
+  round,
+  value,
+  onSave,
+  onCancel,
+}: {
+  round: boolean;
+  value: PriceOverride | undefined;
+  onSave: (v: PriceOverride | null) => void;
+  onCancel: () => void;
+}) {
+  const [miles, setMiles] = useState(value ? String(value.points) : '');
+  const [tax, setTax] = useState(value ? centsToText(value.taxCents) : '');
+  const [err, setErr] = useState('');
+  const save = () => {
+    const m = parseWhole(miles);
+    const t = tax.trim() === '' ? 0 : parseDollars(tax);
+    if (m === null || m <= 0) return setErr('Enter the miles as a whole number.');
+    if (t === null) return setErr('Enter taxes like 11.20, or leave it empty.');
+    onSave({ points: m, taxCents: t });
+  };
+  return (
+    <div className="editor">
+      <div className="grid2">
+        <label>
+          <span className="label">Miles per person</span>
+          <input className="field num" inputMode="numeric" value={miles} onChange={(e) => setMiles(e.target.value)} />
+        </label>
+        <label>
+          <span className="label">Taxes per person ($)</span>
+          <input className="field num" inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} />
+        </label>
+      </div>
+      <p className="muted xsmall">{round ? 'Whole trip: add both directions.' : 'One-way price.'}</p>
+      {err && <p className="error xsmall" role="alert">{err}</p>}
+      <div className="actions">
+        <button className="btn small pri" onClick={save}>
+          Save
+        </button>
+        {value && (
+          <button className="btn small ghost" onClick={() => onSave(null)}>
+            Use estimate
+          </button>
+        )}
+        <button className="btn small ghost" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BoostEditor({ value, onSave, onCancel }: { value: number | null; onSave: (v: number | null) => void; onCancel: () => void }) {
+  const [text, setText] = useState(value ? String(value) : '');
+  const [err, setErr] = useState('');
+  const save = () => {
+    const v = Number(text);
+    if (!/^\d+(\.\d{1,2})?$/.test(text.trim()) || v < 0.5 || v > 3) return setErr('Enter cents per point, like 1.5.');
+    onSave(v);
+  };
+  return (
+    <div className="editor">
+      <label>
+        <span className="label">Points Boost seen in Chase Travel (¢ per point)</span>
+        <input className="field num" inputMode="decimal" placeholder={String(FACTS.portal.boostMaxCpp)} value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <p className="muted xsmall">Sapphire Preferred Boosts go up to {FACTS.portal.boostMaxCpp}¢. Only some flights have one.</p>
+      {err && <p className="error xsmall" role="alert">{err}</p>}
+      <div className="actions">
+        <button className="btn small pri" onClick={save}>
+          Save
+        </button>
+        {value && (
+          <button className="btn small ghost" onClick={() => onSave(null)}>
+            Use base rate
+          </button>
+        )}
+        <button className="btn small ghost" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}

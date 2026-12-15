@@ -1,0 +1,168 @@
+{
+  "lastReviewed": "2026-12-15",
+  "card": "Chase Sapphire Preferred",
+  "transferIncrement": 1000,
+  "thresholds": { "good": 1.5, "poor": 1.0 },
+  "portal": {
+    "baseCpp": 1.0,
+    "boostMaxCpp": 1.5,
+    "note": "Points Boost offers change by flight and no API shows them. Points earned after 2025-10-26 have no 1.25-cent floor.",
+    "sources": [
+      "https://www.nerdwallet.com/travel/learn/chase-transfer-partners-guide",
+      "https://www.nerdwallet.com/article/credit-cards/chase-sapphire-preferred-rolls-out-points-boost-hikes-bonus"
+    ],
+    "verified": "2026-12-15",
+    "confidence": "secondary"
+  },
+  "partnerListSource": {
+    "url": "https://www.chase.com/personal/credit-cards/education/rewards-benefits/transfer-credit-card-points-with-chase-ultimate-rewards",
+    "verified": "2026-12-15",
+    "note": "chase.com lists 10 airlines and gives no ratios. 1:1 comes from secondary sources."
+  },
+  "notListed": [
+    { "name": "Emirates Skywards", "note": "Not on chase.com's partner list on 2026-12-15. Left out until confirmed." }
+  ],
+  "partners": [
+    {
+      "id": "southwest", "name": "Southwest", "program": "Rapid Rewards", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.southwest.com/",
+      "routes": {
+        "NA-NA": {
+          "kind": "fare", "valueCpp": 1.25, "taxPerOneWayCents": 560,
+          "note": "Points follow the cash fare. 1.25 cents is a typical value; sales do better.",
+          "source": "https://thepointsguy.com/loyalty-programs/southwest-rapid-rewards", "verified": "2026-12-15"
+        },
+        "NA-PAC": { "kind": "manual", "hint": "Points follow the cash fare (about 1.25 cents each)." },
+        "CAR-NA": { "kind": "manual", "hint": "Points follow the cash fare; international taxes are extra." }
+      }
+    },
+    {
+      "id": "jetblue", "name": "JetBlue", "program": "TrueBlue", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.jetblue.com/",
+      "routes": {
+        "NA-NA": {
+          "kind": "fare", "valueCpp": 1.35, "taxPerOneWayCents": 560,
+          "note": "Points follow the cash fare. 1.35 cents is a typical value.",
+          "source": "https://www.insideflyer.com/posts/united-partnership-broadens-jetblue-loyalty-options/", "verified": "2026-12-15"
+        },
+        "CAR-NA": { "kind": "manual", "hint": "Points follow the cash fare; international taxes are extra." },
+        "NA-SA": { "kind": "manual", "hint": "Points follow the cash fare; international taxes are extra." },
+        "EU-NA": { "kind": "manual", "hint": "Points follow the cash fare; international taxes are extra." }
+      }
+    },
+    {
+      "id": "aeroplan", "name": "Air Canada Aeroplan", "program": "Aeroplan", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.aircanada.com/aeroplan",
+      "routes": {
+        "NA-NA": {
+          "kind": "distance",
+          "bands": [
+            { "maxMiles": 500, "points": 6000 },
+            { "maxMiles": 1500, "points": 10000 },
+            { "maxMiles": 2750, "points": 12500 },
+            { "maxMiles": null, "points": 22500 }
+          ],
+          "taxPerOneWayCents": 560,
+          "note": "Partner chart within North America, priced by flight distance. Partner flights (e.g. United) may add a booking fee.",
+          "source": "https://www.pointsyeah.com/insider/airlines/aeroplan-award-chart", "verified": "2026-12-15"
+        },
+        "CAR-NA": { "kind": "manual", "hint": "Priced by distance on Aeroplan's chart." },
+        "NA-SA": { "kind": "manual", "hint": "Priced by distance on Aeroplan's chart." },
+        "EU-NA": { "kind": "manual", "hint": "Priced by distance on Aeroplan's chart." },
+        "NA-PAC": { "kind": "manual" },
+        "ASIA-NA": { "kind": "manual" },
+        "NA-OCE": { "kind": "manual" }
+      }
+    },
+    {
+      "id": "british-airways", "name": "British Airways", "program": "BA Club (Avios)", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.britishairways.com/",
+      "routes": {
+        "NA-NA": {
+          "kind": "distance",
+          "bands": [
+            { "maxMiles": 650, "points": 13500 },
+            { "maxMiles": 1151, "points": 18000 }
+          ],
+          "taxPerOneWayCents": 560,
+          "note": "Avios on American flights, priced per nonstop flight by distance. Longer flights: check the BA site.",
+          "source": "https://www.verylvke.com/en/2025/12/19/ba-avios-partner-award-devaluation-full-chart-included/", "verified": "2026-12-15"
+        },
+        "CAR-NA": { "kind": "manual", "hint": "Avios on American, priced by distance." },
+        "EU-NA": { "kind": "manual", "hint": "BA adds high surcharges on its own transatlantic flights." },
+        "NA-SA": { "kind": "manual" }
+      }
+    },
+    {
+      "id": "iberia", "name": "Iberia", "program": "Iberia Club (Avios)", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.iberia.com/",
+      "routes": {
+        "EU-NA": { "kind": "manual", "hint": "Off-peak transatlantic economy can be cheap in Avios." },
+        "NA-SA": { "kind": "manual" }
+      }
+    },
+    {
+      "id": "aer-lingus", "name": "Aer Lingus", "program": "AerClub (Avios)", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.aerlingus.com/",
+      "routes": {
+        "EU-NA": { "kind": "manual" }
+      }
+    },
+    {
+      "id": "flying-blue", "name": "Air France-KLM", "program": "Flying Blue", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://wwws.airfrance.us/",
+      "routes": {
+        "EU-NA": { "kind": "manual", "hint": "Economy from 25,000 miles one-way; monthly Promo Rewards go lower." },
+        "NA-NA": { "kind": "manual", "hint": "Books Delta flights." },
+        "CAR-NA": { "kind": "manual" },
+        "NA-SA": { "kind": "manual" }
+      }
+    },
+    {
+      "id": "virgin-atlantic", "name": "Virgin Atlantic", "program": "Flying Club", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.virginatlantic.com/",
+      "routes": {
+        "EU-NA": { "kind": "manual" },
+        "NA-NA": { "kind": "manual", "hint": "Books Delta flights." }
+      }
+    },
+    {
+      "id": "united", "name": "United", "program": "MileagePlus", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.united.com/",
+      "routes": {
+        "NA-NA": { "kind": "manual", "hint": "Dynamic pricing: check united.com." },
+        "NA-PAC": { "kind": "manual" },
+        "CAR-NA": { "kind": "manual" },
+        "NA-SA": { "kind": "manual" },
+        "EU-NA": { "kind": "manual" },
+        "ASIA-NA": { "kind": "manual" },
+        "NA-OCE": { "kind": "manual" },
+        "ME-NA": { "kind": "manual" }
+      }
+    },
+    {
+      "id": "singapore", "name": "Singapore Airlines", "program": "KrisFlyer", "ratio": 1, "status": "chase.com",
+      "bookUrl": "https://www.singaporeair.com/",
+      "routes": {
+        "ASIA-NA": { "kind": "manual" },
+        "NA-OCE": { "kind": "manual" }
+      }
+    },
+    {
+      "id": "cathay", "name": "Cathay Pacific", "program": "Asia Miles", "ratio": 1, "status": "news-only",
+      "statusNote": "Reported added 2026-11-18 but not on chase.com's list yet. Check the transfer screen in Chase first.",
+      "bookUrl": "https://www.cathaypacific.com/",
+      "routes": {
+        "ASIA-NA": { "kind": "manual", "hint": "Some partner-airline awards cost more from 2027-01-05." }
+      }
+    },
+    {
+      "id": "qantas", "name": "Qantas", "program": "Frequent Flyer", "ratio": 1, "status": "news-only",
+      "statusNote": "Reported added 2026-11-18 but not on chase.com's list yet. Check the transfer screen in Chase first.",
+      "bookUrl": "https://www.qantas.com/",
+      "routes": {
+        "NA-OCE": { "kind": "manual" }
+      }
+    }
+  ]
+}
