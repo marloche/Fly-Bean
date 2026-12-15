@@ -72,25 +72,25 @@ export function SettingsScreen({
 
   return (
     <>
-      <Header title="Settings" sub="the knobs and dials" />
+      <Header title="Settings" sub="The knobs and dials" />
 
-      <section className="card">
+      <section className="part">
         <label>
-          <span className="hand big-hand">your Chase points</span>
+          <span className="hand big-hand">Your Chase points</span>
           <input className="field num" inputMode="numeric" value={balance} onChange={(e) => setBalance(e.target.value)} onBlur={saveBalance} />
         </label>
-        <p className="muted xsmall">Stays on this device only.</p>
+        <p className="muted small">Stays on this device only.</p>
       </section>
 
-      <section className="card">
+      <section className="part">
         <label>
-          <span className="hand big-hand">home airports</span>
+          <span className="hand big-hand">Home airports</span>
           <input className="field code" value={homes} onChange={(e) => setHomes(e.target.value)} onBlur={saveHomes} />
         </label>
       </section>
 
-      <section className="card">
-        <h2 className="hand big-hand">value lines (¢ per point)</h2>
+      <section className="part">
+        <h2 className="hand big-hand">Value lines (¢ per point)</h2>
         <div className="grid2">
           <label>
             <span className="label">Good at or above</span>
@@ -103,9 +103,9 @@ export function SettingsScreen({
         </div>
       </section>
 
-      <section className="card">
-        <h2 className="hand big-hand">transfer bonuses</h2>
-        <p className="muted xsmall">When Chase runs a bonus to a partner, add it here. It counts until its end date.</p>
+      <section className="part">
+        <h2 className="hand big-hand">Transfer bonuses</h2>
+        <p className="muted small">When Chase runs a bonus to a partner, add it here. It counts until its end date.</p>
         {settings.bonuses.length === 0 && <p className="small">None running.</p>}
         <ul className="plain">
           {settings.bonuses.map((b, i) => (
@@ -149,9 +149,9 @@ export function SettingsScreen({
         </button>
       </section>
 
-      <section className="card">
-        <h2 className="hand big-hand">backup</h2>
-        <p className="muted xsmall">Safari can clear site data after 7 days without a visit unless Fly-Bean is on the Home Screen.</p>
+      <section className="part">
+        <h2 className="hand big-hand">Backup</h2>
+        <p className="muted small">Safari can clear site data after 7 days without a visit unless Fly-Bean is on the Home Screen.</p>
         <div className="actions">
           <button className="btn small sec" onClick={exportBackup}>
             Export JSON

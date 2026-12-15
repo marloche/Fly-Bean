@@ -113,7 +113,7 @@ export function TripScreen({
 
   return (
     <>
-      <Header title="Fly-Bean" sub="where are we hopping?" />
+      <Header title="Fly-Bean" sub="Where are we hopping?" />
 
       <section className="ticket" aria-label="Route">
         <div className="ends">
@@ -122,9 +122,9 @@ export function TripScreen({
             aria-label={`From: ${from ? `${from.city} (${from.code})` : draft.from || 'not set'}. Change`}
             onClick={() => setPicking(picking === 'from' ? null : 'from')}
           >
-            <span className="hand">from</span>
+            <span className="hand">From</span>
             <span className="code">{draft.from || '···'}</span>
-            <span className="city">{from ? from.city : draft.from ? 'unknown airport' : 'tap to pick'}</span>
+            <span className="city">{from ? from.city : draft.from ? 'Unknown airport' : 'Tap to pick'}</span>
           </button>
 
           <div className="path" aria-hidden="true">
@@ -141,15 +141,15 @@ export function TripScreen({
             aria-label={`To: ${to ? `${to.city} (${to.code})` : draft.to || 'not set'}. Change`}
             onClick={() => setPicking(picking === 'to' ? null : 'to')}
           >
-            <span className="hand">to</span>
+            <span className="hand">To</span>
             <span className={`code ${draft.to ? '' : 'unset'}`}>{draft.to || '?'}</span>
-            <span className="city">{to ? to.city : draft.to ? 'unknown airport' : 'where to?'}</span>
+            <span className="city">{to ? to.city : draft.to ? 'Unknown airport' : 'Where to?'}</span>
           </button>
         </div>
 
         <div className="stub">
           <span className="muted small num">
-            {route.miles !== null ? `${route.miles.toLocaleString('en-US')} miles as the bean flies` : 'pick a city, airport or country'}
+            {route.miles !== null ? `${route.miles.toLocaleString('en-US')} miles as the bean flies` : 'Pick a city, airport or country'}
           </span>
           <button
             className="icon-btn swap"
@@ -168,7 +168,7 @@ export function TripScreen({
           side={picking}
           autoFocus={tapped}
           quick={picking === 'to' ? POPULAR.filter((c) => c !== draft.from) : settings.homeAirports}
-          quickTitle={picking === 'to' ? 'popular picks' : 'your airports'}
+          quickTitle={picking === 'to' ? 'Popular picks' : 'Your airports'}
           onPick={pick}
           onClose={() => setPicking(null)}
         />
@@ -180,32 +180,32 @@ export function TripScreen({
         </p>
       )}
 
-      <section className="card">
-        <p className="hand">when?</p>
+      <section className="part">
+        <h2 className="hand big-hand">When?</h2>
         <div className="seg" role="group" aria-label="Trip type">
           <button className={!draft.round ? 'on' : ''} aria-pressed={!draft.round} onClick={() => set('round', false)}>
-            one-way
+            One-way
           </button>
           <button className={draft.round ? 'on' : ''} aria-pressed={draft.round} onClick={() => set('round', true)}>
-            round trip
+            Round trip
           </button>
         </div>
         <div className="grid2">
           <label>
-            <span className="label">leave</span>
+            <span className="label">Leave</span>
             <input className="field num" type="date" value={draft.depart} onChange={(e) => set('depart', e.target.value)} />
           </label>
           {draft.round && (
             <label>
-              <span className="label">come home</span>
+              <span className="label">Come home</span>
               <input className="field num" type="date" value={draft.ret} min={draft.depart || undefined} onChange={(e) => set('ret', e.target.value)} />
             </label>
           )}
         </div>
       </section>
 
-      <section className="card">
-        <p className="hand" id="who">who's going?</p>
+      <section className="part">
+        <h2 className="hand big-hand" id="who">Who's going?</h2>
         <div className="who" role="group" aria-labelledby="who">
           <button className="icon-btn round" aria-label="One fewer traveler" disabled={draft.travelers <= 1} onClick={() => set('travelers', draft.travelers - 1)}>
             −
@@ -229,12 +229,12 @@ export function TripScreen({
             </button>
           ))}
         </div>
-        {draft.cabin !== 'economy' && <p className="note xsmall">Fly-Bean only estimates economy. For this cabin, type in the prices you find.</p>}
+        {draft.cabin !== 'economy' && <p className="note small">Fly-Bean only estimates economy. For this cabin, type in the prices you find.</p>}
       </section>
 
-      <section className="card">
+      <section className="part">
         <label>
-          <span className="hand">cash price, per person</span>
+          <span className="hand big-hand">Cash price, per person</span>
           <span className="price-tag">
             <span className="hole" aria-hidden="true" />
             <span className="dollar" aria-hidden="true">$</span>
@@ -248,14 +248,16 @@ export function TripScreen({
             />
           </span>
         </label>
-        <p className="muted xsmall">The whole trip, from Google Flights.</p>
-        {ready ? (
-          <Ext href={googleFlightsUrl(draft)}>Find it on Google Flights</Ext>
-        ) : (
-          <button className="btn sec" disabled>
-            Find it on Google Flights
-          </button>
-        )}
+        <p className="muted small">
+          The whole trip's price.{' '}
+          {ready ? (
+            <Ext href={googleFlightsUrl(draft)} className="textlink">
+              Look it up on Google Flights
+            </Ext>
+          ) : (
+            'Pick both ends to look it up on Google Flights.'
+          )}
+        </p>
       </section>
 
       {error && (
@@ -268,7 +270,7 @@ export function TripScreen({
       </button>
       {draft.id && (
         <button className="btn ghost" onClick={() => setDraft({ ...emptyDraft(settings) })}>
-          start a new trip
+          Start a new trip
         </button>
       )}
     </>

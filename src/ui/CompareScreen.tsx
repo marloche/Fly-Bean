@@ -33,7 +33,7 @@ export function CompareScreen({
     return (
       <>
         <Header title="Compare" mood="think" />
-        <section className="card empty">
+        <section className="part empty">
           <Says mood="think">No trip yet! Pick a place and a price, and I'll do the points math.</Says>
           <button className="btn pri" onClick={onNewTrip}>
             Price a trip
@@ -68,45 +68,47 @@ export function CompareScreen({
       <Verdict best={result.best} options={result.options} trip={trip} poor={settings.thresholds.poor} />
 
       <div className="sum">
-        <span className="hand">ranked by ¢ per point</span>
-        <span className="num">you have {fmtPts(settings.balance)}</span>
+        <h2 className="hand">Ranked by ¢ per point</h2>
+        <span className="num">You have {fmtPts(settings.balance)}</span>
       </div>
 
-      {result.options.map((o, i) => (
-        <OptionRow
-          key={o.id}
-          o={o}
-          rank={i + 1}
-          balance={settings.balance}
-          best={o.id === result.best?.id}
-          people={people}
-          editing={editing === o.id}
-          onEdit={() => setEditing(editing === o.id ? null : o.id)}
-          editor={
-            o.id === 'portal' ? (
-              <BoostEditor
-                value={trip.boostCpp}
-                onSave={(boostCpp) => {
-                  onChange({ ...trip, boostCpp });
-                  setEditing(null);
-                }}
-                onCancel={() => setEditing(null)}
-              />
-            ) : (
-              <PriceEditor
-                round={trip.round}
-                value={trip.overrides[o.id]}
-                onSave={(v) => setOverride(o.id, v)}
-                onCancel={() => setEditing(null)}
-              />
-            )
-          }
-        />
-      ))}
+      <div className="ranked">
+        {result.options.map((o, i) => (
+          <OptionRow
+            key={o.id}
+            o={o}
+            rank={i + 1}
+            balance={settings.balance}
+            best={o.id === result.best?.id}
+            people={people}
+            editing={editing === o.id}
+            onEdit={() => setEditing(editing === o.id ? null : o.id)}
+            editor={
+              o.id === 'portal' ? (
+                <BoostEditor
+                  value={trip.boostCpp}
+                  onSave={(boostCpp) => {
+                    onChange({ ...trip, boostCpp });
+                    setEditing(null);
+                  }}
+                  onCancel={() => setEditing(null)}
+                />
+              ) : (
+                <PriceEditor
+                  round={trip.round}
+                  value={trip.overrides[o.id]}
+                  onSave={(v) => setOverride(o.id, v)}
+                  onCancel={() => setEditing(null)}
+                />
+              )
+            }
+          />
+        ))}
+      </div>
 
       {result.check.length > 0 && (
-        <section className="card">
-          <h2 className="hand big-hand">check these too</h2>
+        <section className="part">
+          <h2 className="hand big-hand">Check these too</h2>
           <p className="muted small">These partners fly the route but price by date. Look up the miles, type them in, and they join the ranking.</p>
           {result.check.map((c) => (
             <CheckRow
@@ -117,29 +119,37 @@ export function CompareScreen({
               editor={<PriceEditor round={trip.round} value={undefined} onSave={(v) => setOverride(c.partner.id, v)} onCancel={() => setEditing(null)} />}
             />
           ))}
-          <Ext href={SEATS_AERO_URL} className="btn small sec">
-            Search award seats on seats.aero
-          </Ext>
+          <p className="small">
+            <Ext href={SEATS_AERO_URL} className="textlink">
+              Search award seats on seats.aero
+            </Ext>
+          </p>
         </section>
       )}
 
       <p className="warn" role="note">
-        <b>Psst:</b> check award seats before you transfer. Transfers can't be undone and can take up to 7 business days.
+        <b>Psst:</b> Check award seats before you transfer. Transfers can't be undone and can take up to 7 business days.
       </p>
 
-      {rules.length > 0 && <p className="hand big-hand pad">sweet spots for this trip</p>}
-      {rules.map((r) => (
-        <section key={r.id} className="card tip">
-          <span className="sticker" aria-hidden="true">
-            <Icon name="star" size={18} />
-          </span>
-          <h2 className="h3">{r.title}</h2>
-          <p className="small">{r.summary}</p>
-          <p className="muted xsmall">
-            Last checked {r.verified} · <a href={r.source} target="_blank" rel="noopener noreferrer">source</a>
-          </p>
+      {rules.length > 0 && (
+        <section className="part">
+          <h2 className="hand big-hand">Sweet spots for this trip</h2>
+          {rules.map((r) => (
+            <div key={r.id} className="spot">
+              <span className="sticker" aria-hidden="true">
+                <Icon name="star" size={16} />
+              </span>
+              <div>
+                <h3 className="h3">{r.title}</h3>
+                <p className="small">{r.summary}</p>
+                <p className="muted xsmall">
+                  Last checked {r.verified} · <a href={r.source} target="_blank" rel="noopener noreferrer">source</a>
+                </p>
+              </div>
+            </div>
+          ))}
         </section>
-      ))}
+      )}
 
       <button className="btn sec" onClick={() => onEditTrip(trip)}>
         Edit this trip
@@ -157,7 +167,7 @@ function Verdict({ best, options, trip, poor }: { best: Option | null; options: 
     return (
       <section className="verdict" aria-live="polite">
         <div className="verdict-main">
-          <p className="hand">{best.badge === 'good' ? 'ooh, nice one!' : 'best use of points'}</p>
+          <p className="hand">{best.badge === 'good' ? 'Ooh, nice one!' : 'Best use of points'}</p>
           <p className="big">{best.name}</p>
           <p className="small">
             <span className="num">{fmtPts(best.chaseToMove)}</span> Chase points cover <span className="num">{fmtUsd(saved)}</span> of fare.
@@ -176,7 +186,7 @@ function Verdict({ best, options, trip, poor }: { best: Option | null; options: 
   return (
     <section className="verdict cash" aria-live="polite">
       <div className="verdict-main">
-        <p className="hand">save them for later</p>
+        <p className="hand">Save them for later</p>
         <p className="big">Pay cash, keep your points</p>
         <p className="small">{anyBetter ? "Your balance doesn't cover the better options." : `Nothing here reaches ${fmtCpp(poor)} a point.`}</p>
       </div>
@@ -207,15 +217,17 @@ function OptionRow({
   editor: React.ReactNode;
 }) {
   const portal = o.id === 'portal';
-  const tag = o.source === 'entered' ? 'you entered this' : portal ? 'base rate' : 'estimate · check space';
+  const tag = o.source === 'entered' ? 'You entered this price.' : portal ? '' : 'Estimate, check space.';
+  const note = o.note && o.source === 'estimate' ? o.note : '';
   return (
-    <article className={`card opt ${best ? 'best' : ''}`}>
-      {best && <span className="ribbon">best pick</span>}
+    <article className={`opt ${best ? 'best' : ''}`}>
       <div className="opt-head">
         <span className="rank num" aria-label={`Rank ${rank}`}>
           {rank}
         </span>
-        <h2 className="name">{o.name}</h2>
+        <h2 className="name">
+          {o.name} {best && <span className="pick">best pick</span>}
+        </h2>
         <p className="pts num">
           {fmtPts(o.milesPerPerson)}
           {o.taxCentsPerPerson > 0 && ` + ${fmtUsd(o.taxCentsPerPerson)}`}
@@ -225,9 +237,13 @@ function OptionRow({
         {o.sub}
         {people > 1 && ' · per person'}
       </p>
-      <p className={`tagline ${o.source}`}>{tag}</p>
-      {o.note && o.source === 'estimate' && <p className="muted xsmall">{o.note}</p>}
-      {o.warning && <p className="note xsmall">{o.warning}</p>}
+      {(tag || note) && (
+        <p className="muted small">
+          <span className={`src ${o.source}`}>{tag}</span>
+          {note && ` ${note}`}
+        </p>
+      )}
+      {o.warning && <p className="note small">{o.warning}</p>}
       <div className="meta">
         <BadgeChip badge={o.badge} cpp={o.cpp} />
         <span className={`num ${o.affordable ? '' : 'short'}`}>
@@ -236,10 +252,10 @@ function OptionRow({
       </div>
       <BalanceBar use={o.chaseToMove} balance={balance} />
       <div className="actions">
-        <Ext href={o.bookUrl} className="btn small sec">
+        <Ext href={o.bookUrl} className="textlink">
           {portal ? 'Chase Travel' : 'Check space'}
         </Ext>
-        <button className="btn small ghost" aria-expanded={editing} onClick={onEdit}>
+        <button className="textlink" aria-expanded={editing} onClick={onEdit}>
           {portal ? 'Enter a Boost' : 'Edit price'}
         </button>
       </div>
@@ -254,18 +270,18 @@ function CheckRow({ c, editing, onEdit, editor }: { c: CheckItem; editing: boole
       <div className="check-head">
         <div>
           <p className="name">{c.partner.name}</p>
-          <p className="muted xsmall">
+          <p className="muted small">
             {c.partner.ratio}:1 · {c.partner.program}
             {c.hint && ` · ${c.hint}`}
           </p>
-          {c.partner.statusNote && <p className="note xsmall">{c.partner.statusNote}</p>}
+          {c.partner.statusNote && <p className="note small">{c.partner.statusNote}</p>}
         </div>
       </div>
       <div className="actions">
-        <Ext href={c.partner.bookUrl} className="btn small sec">
+        <Ext href={c.partner.bookUrl} className="textlink">
           Check price
         </Ext>
-        <button className="btn small ghost" aria-expanded={editing} onClick={onEdit}>
+        <button className="textlink" aria-expanded={editing} onClick={onEdit}>
           Enter price
         </button>
       </div>

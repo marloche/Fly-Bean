@@ -69,64 +69,66 @@ export function App() {
 
   return (
     <div className="app">
-      <Sky />
-      <main ref={main} className="screen">
-        {tab === 'trip' && (
-          <TripScreen
-            draft={draft}
-            setDraft={setDraft}
-            settings={settings}
-            onCompare={(trip) => {
-              // Re-comparing a saved trip keeps typed-in prices, unless the route or cabin changed.
-              const old = trips.find((t) => t.id === trip.id);
-              const same = old && old.from === trip.from && old.to === trip.to && old.round === trip.round && old.cabin === trip.cabin;
-              const merged = old ? { ...trip, createdAt: old.createdAt, ...(same ? { boostCpp: old.boostCpp, overrides: old.overrides } : {}) } : trip;
-              upsertTrip(merged);
-              setDraft({ ...draft, id: trip.id });
-              openTrip(merged);
-            }}
-          />
-        )}
-        {tab === 'compare' && (
-          <CompareScreen
-            trip={current}
-            settings={settings}
-            onChange={(t) => upsertTrip({ ...t, updatedAt: new Date().toISOString() })}
-            onNewTrip={() => setTab('trip')}
-            onEditTrip={(t) => {
-              setDraft(draftFromTrip(t));
-              setTab('trip');
-            }}
-          />
-        )}
-        {tab === 'spots' && <SweetSpotsScreen />}
-        {tab === 'saved' && (
-          <SavedScreen
-            trips={trips}
-            settings={settings}
-            onOpen={openTrip}
-            onDelete={(trip) => {
-              const before = trips;
-              setTrips(trips.filter((t) => t.id !== trip.id));
-              showToast({ text: 'Trip deleted', undo: () => setTrips(before) });
-            }}
-          />
-        )}
-        {tab === 'settings' && (
-          <SettingsScreen
-            settings={settings}
-            trips={trips}
-            setSettings={setSettings}
-            onImport={(s, t) => {
-              setSettings(s);
-              setTrips(t);
-              setCurrentId(t[0]?.id ?? null);
-              showToast({ text: `Backup loaded: ${t.length} trips` });
-            }}
-            toast={showToast}
-          />
-        )}
-      </main>
+      <div className="stage">
+        <Sky />
+        <main ref={main} className="screen">
+          {tab === 'trip' && (
+            <TripScreen
+              draft={draft}
+              setDraft={setDraft}
+              settings={settings}
+              onCompare={(trip) => {
+                // Re-comparing a saved trip keeps typed-in prices, unless the route or cabin changed.
+                const old = trips.find((t) => t.id === trip.id);
+                const same = old && old.from === trip.from && old.to === trip.to && old.round === trip.round && old.cabin === trip.cabin;
+                const merged = old ? { ...trip, createdAt: old.createdAt, ...(same ? { boostCpp: old.boostCpp, overrides: old.overrides } : {}) } : trip;
+                upsertTrip(merged);
+                setDraft({ ...draft, id: trip.id });
+                openTrip(merged);
+              }}
+            />
+          )}
+          {tab === 'compare' && (
+            <CompareScreen
+              trip={current}
+              settings={settings}
+              onChange={(t) => upsertTrip({ ...t, updatedAt: new Date().toISOString() })}
+              onNewTrip={() => setTab('trip')}
+              onEditTrip={(t) => {
+                setDraft(draftFromTrip(t));
+                setTab('trip');
+              }}
+            />
+          )}
+          {tab === 'spots' && <SweetSpotsScreen />}
+          {tab === 'saved' && (
+            <SavedScreen
+              trips={trips}
+              settings={settings}
+              onOpen={openTrip}
+              onDelete={(trip) => {
+                const before = trips;
+                setTrips(trips.filter((t) => t.id !== trip.id));
+                showToast({ text: 'Trip deleted', undo: () => setTrips(before) });
+              }}
+            />
+          )}
+          {tab === 'settings' && (
+            <SettingsScreen
+              settings={settings}
+              trips={trips}
+              setSettings={setSettings}
+              onImport={(s, t) => {
+                setSettings(s);
+                setTrips(t);
+                setCurrentId(t[0]?.id ?? null);
+                showToast({ text: `Backup loaded: ${t.length} trips` });
+              }}
+              toast={showToast}
+            />
+          )}
+        </main>
+      </div>
 
       {toast && (
         <div className="toast" role="status">

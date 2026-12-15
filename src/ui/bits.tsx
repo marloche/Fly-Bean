@@ -80,24 +80,157 @@ export function Header({ title, sub, mood = 'happy' }: { title: string; sub?: Re
   );
 }
 
-/** Stars, a moon and a cloud bank behind everything. Decoration only. */
+/** Seeded random numbers, so the sky looks the same on every visit. */
+function seeded(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    return s / 4294967296;
+  };
+}
+
+const STARS = (() => {
+  const r = seeded(7);
+  return Array.from({ length: 56 }, () => {
+    const x = r() * 100;
+    const y = Math.pow(r(), 1.5) * 66; // more stars high up, fewer near the city glow
+    const k = r();
+    return { x, y, size: k > 0.93 ? 3 : k > 0.7 ? 2 : 1.2, delay: r() * 6, dur: 2.5 + r() * 4, still: r() < 0.35 };
+  });
+})();
+
+const SPARKLES = [
+  { x: 16, y: 11, s: 11 },
+  { x: 74, y: 21, s: 8 },
+  { x: 42, y: 37, s: 7 },
+];
+
+// Miami-ish skyline: [x, width, height], standing on the waterline at y = 128.
+const FAR = [
+  [92, 14, 36], [106, 10, 50], [116, 18, 28], [134, 12, 62], [146, 16, 44], [162, 8, 70], [170, 20, 38],
+  [190, 14, 56], [204, 22, 32], [226, 12, 84], [238, 16, 48], [254, 10, 60], [264, 18, 34], [282, 14, 52],
+  [296, 12, 40], [308, 20, 28],
+];
+const NEAR = [[98, 30, 20], [150, 26, 16], [198, 32, 22], [246, 28, 18], [288, 34, 14]];
+
+const WINDOWS = (() => {
+  const r = seeded(21);
+  const out: { x: number; y: number; blink: boolean; delay: number }[] = [];
+  for (const [x, w, h] of FAR) {
+    for (let wx = x + 3; wx < x + w - 2; wx += 4) {
+      for (let wy = 128 - h + 6; wy < 122; wy += 6) {
+        if (r() > 0.83) out.push({ x: wx, y: wy, blink: r() > 0.8, delay: r() * 20 });
+      }
+    }
+  }
+  return out;
+})();
+
+const FRONDS = [
+  'M2 0 Q-14 -10 -30 2 Q-14 -4 2 3Z',
+  'M2 0 Q-8 -18 -22 -20 Q-8 -10 2 2Z',
+  'M2 0 Q8 -20 24 -20 Q10 -10 3 2Z',
+  'M2 0 Q18 -8 34 4 Q18 -2 3 3Z',
+  'M2 0 Q-4 8 -14 18 Q-2 8 2 2Z',
+  'M2 0 Q10 8 18 20 Q8 8 3 2Z',
+];
+
+const Palm = ({ x, y, s, flip = false }: { x: number; y: number; s: number; flip?: boolean }) => (
+  <g transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${s})`}>
+    <path d="M-2 70 Q-7 35 2 0" stroke="currentColor" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+    {FRONDS.map((d) => (
+      <path key={d} d={d} />
+    ))}
+    <circle cx="0" cy="4" r="2.2" />
+    <circle cx="4.5" cy="4" r="2.2" />
+  </g>
+);
+
+/** Florida night behind everything: stars, moon, a passing plane, the city skyline and palms. Decoration only. */
 export function Sky() {
-  const stars = [
-    [8, 9, 0], [22, 4, 1.2], [37, 13, 2.1], [55, 6, 0.6], [71, 11, 1.7], [90, 5, 2.6],
-    [14, 28, 0.9], [48, 24, 2.4], [83, 30, 1.4], [6, 52, 2], [93, 48, 0.3], [30, 62, 1.1], [65, 70, 2.8],
-  ];
   return (
     <div className="sky" aria-hidden="true">
-      {stars.map(([x, y, d], i) => (
-        <span key={i} className={`star ${i % 3 === 0 ? 'big' : ''}`} style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} />
+      {STARS.map((s, i) => (
+        <span
+          key={i}
+          className={`star ${s.still ? 'still' : ''}`}
+          style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s`, animationDuration: `${s.dur}s` }}
+        />
       ))}
-      <svg className="moon" width="44" height="44" viewBox="0 0 44 44">
+      {SPARKLES.map((p, i) => (
+        <svg key={i} className="sparkle" style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${i * 1.7}s` }} width={p.s} height={p.s} viewBox="0 0 10 10">
+          <path d="M5 0 Q5.6 4.4 10 5 Q5.6 5.6 5 10 Q4.4 5.6 0 5 Q4.4 4.4 5 0Z" fill="#ffe9a8" />
+        </svg>
+      ))}
+      <span className="shoot" />
+
+      <svg className="moon" width="46" height="46" viewBox="0 0 44 44">
         <path d="M30 6 A17 17 0 1 0 38 33 A14 14 0 1 1 30 6Z" fill="#ffe9a8" />
         <circle cx="17" cy="27" r="2" fill="#f4d98a" />
         <circle cx="23" cy="34" r="1.3" fill="#f4d98a" />
+        <circle cx="13" cy="19" r="1.1" fill="#f4d98a" />
       </svg>
-      <svg className="clouds" viewBox="0 0 400 60" preserveAspectRatio="none">
-        <path d="M0 60 V38 Q20 20 44 32 Q60 12 88 28 Q110 14 132 30 Q160 10 190 30 Q214 16 236 32 Q262 12 290 30 Q312 18 334 32 Q360 14 384 30 Q394 26 400 30 V60Z" fill="#1c2350" />
+
+      <svg className="wisps" viewBox="0 0 400 80" preserveAspectRatio="none">
+        <path d="M30 40 Q60 26 96 36 Q120 24 150 36 Q176 32 186 42 Q120 48 30 40Z" fill="#cfd8ff" opacity=".07" />
+        <path d="M230 62 Q258 50 290 58 Q318 46 350 58 Q372 56 380 64 Q300 70 230 62Z" fill="#cfd8ff" opacity=".06" />
+      </svg>
+
+      <div className="lane">
+        <svg className="plane" width="38" height="14" viewBox="0 0 38 14">
+          <path d="M-40 7.5 H10" stroke="url(#trail)" strokeWidth="1.2" />
+          <defs>
+            <linearGradient id="trail" x1="0" x2="1">
+              <stop offset="0" stopColor="#cfd8ff" stopOpacity="0" />
+              <stop offset="1" stopColor="#cfd8ff" stopOpacity=".35" />
+            </linearGradient>
+          </defs>
+          <path d="M10 7 Q10 5.5 12 5.5 L28 5.5 Q33 6 35 7.2 Q33 8.4 28 8.6 L12 8.6 Q10 8.6 10 7Z" fill="#cfd8ff" opacity=".85" />
+          <path d="M18 6.5 L22 1.5 L24.5 1.5 L22.5 6.5Z M18 7.6 L22 12.6 L24.5 12.6 L22.5 7.6Z M11 5.6 L9 2 L11.6 2 L14 5.6Z" fill="#cfd8ff" opacity=".85" />
+          <circle className="blink red" cx="10.5" cy="2.6" r="1.3" />
+          <circle className="blink white" cx="23.5" cy="1.6" r="1.1" />
+        </svg>
+      </div>
+
+      <svg className="scene" viewBox="0 0 400 150">
+        <g fill="#211c54">
+          {FAR.map(([x, w, h]) => (
+            <rect key={x} x={x} y={128 - h} width={w} height={h} rx="1" />
+          ))}
+          <rect x="231.5" y="34" width="1.4" height="12" />
+          <rect x="165.5" y="50" width="1" height="9" />
+        </g>
+        <circle className="blink red" cx="232.2" cy="34" r="1.4" />
+        <g fill="#ffd27a">
+          {WINDOWS.map((w, i) => (
+            <rect
+              key={i}
+              className={w.blink ? 'win' : undefined}
+              style={w.blink ? { animationDelay: `${w.delay}s` } : undefined}
+              x={w.x}
+              y={w.y}
+              width="1.8"
+              height="2.4"
+              opacity=".75"
+            />
+          ))}
+        </g>
+        <g fill="#16133e">
+          {NEAR.map(([x, w, h]) => (
+            <rect key={x} x={x} y={128 - h} width={w} height={h} />
+          ))}
+        </g>
+        <rect x="0" y="128" width="400" height="22" fill="#0f1236" />
+        <g stroke="#ffd27a" strokeWidth="1" strokeLinecap="round" opacity=".22">
+          <path d="M140 133 h8 M222 136 h14 M166 140 h6 M258 134 h9 M196 145 h10 M232 142 h6" />
+        </g>
+        <g fill="#0b0e2c" color="#0b0e2c">
+          <path d="M0 150 V130 Q26 122 64 129 Q82 134 94 150Z" />
+          <path d="M400 150 V128 Q372 121 338 128 Q318 134 306 150Z" />
+          <Palm x={26} y={70} s={1} />
+          <Palm x={62} y={94} s={0.72} />
+          <Palm x={372} y={66} s={1.05} flip />
+        </g>
       </svg>
     </div>
   );

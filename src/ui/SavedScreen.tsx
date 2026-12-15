@@ -20,9 +20,9 @@ export function SavedScreen({
   const today = todayISO();
   return (
     <>
-      <Header title="Saved" sub="trips you've priced" mood={trips.length ? 'happy' : 'think'} />
+      <Header title="Saved" sub="Trips you've priced" mood={trips.length ? 'happy' : 'think'} />
       {trips.length === 0 && (
-        <section className="card empty">
+        <section className="part empty">
           <Says mood="think">Nothing here yet. Every trip you compare gets saved here.</Says>
         </section>
       )}
@@ -37,7 +37,7 @@ export function SavedScreen({
                 <Icon name="plane" size={16} />
                 <b>{t.to}</b>
               </span>
-              <span className="muted xsmall">
+              <span className="muted small">
                 {findPlace(t.to)?.city ?? t.to} · <span className="num">{dates} · {fmtUsd(t.cashCents)}</span>
                 {t.travelers > 1 && ` · ${t.travelers} people`}
               </span>

@@ -53,7 +53,7 @@ export function PlacePicker({
   };
 
   return (
-    <section className="card picker" aria-label={side === 'to' ? 'Choose where to' : 'Choose where from'}>
+    <section className="picker" aria-label={side === 'to' ? 'Choose where to' : 'Choose where from'}>
       <div className="search">
         <Icon name="search" size={20} />
         <input
@@ -64,7 +64,7 @@ export function PlacePicker({
           aria-activedescendant={choices[at] ? `${listId}-${at}` : undefined}
           aria-autocomplete="list"
           aria-label={side === 'to' ? 'Where to? City, airport or country' : 'Where from? City, airport or country'}
-          placeholder={side === 'to' ? 'try “Cancun” or “Japan”' : 'city or airport'}
+          placeholder={side === 'to' ? 'Try “Cancun” or “Japan”' : 'City or airport'}
           value={q}
           autoComplete="off"
           autoCorrect="off"
