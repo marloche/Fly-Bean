@@ -1,0 +1,23 @@
+{
+  "lastReviewed": "2026-12-23",
+  "notes": {
+    "weights": "Points out of 100. Discount against the usual price, where the price sits in its history, and flight quality.",
+    "fullDiscountPct": "This far under usual earns every discount point.",
+    "noHistoryShare": "Share of the history points a find gets while it has no price history.",
+    "stopsShare": "Share for nonstop, 1 stop, 2 or more stops. Averaged with the time share.",
+    "timeShare": "Way out compared with the nonstop estimate: full marks up to the first ratio, none from the second.",
+    "nonstop": "Nonstop estimate: base minutes for taxi, climb and landing, plus miles divided by miles per minute.",
+    "tiers": "Percent under usual each tier needs. Unreal and Great also need a price check.",
+    "limits": "A flight past either limit can't be Great or Unreal.",
+    "ownHistoryDays": "Days of sightings before Fly-Bean's own price history counts."
+  },
+  "weights": { "discount": 50, "history": 30, "quality": 20 },
+  "fullDiscountPct": 50,
+  "noHistoryShare": 0.5,
+  "stopsShare": [1, 0.6, 0],
+  "timeShare": { "fullUpTo": 1.3, "zeroFrom": 2.5 },
+  "nonstop": { "baseMinutes": 40, "milesPerMinute": 8 },
+  "tiers": { "unrealPct": 35, "greatPct": 20, "goodPct": 10 },
+  "limits": { "maxStops": 1, "maxTimeRatio": 2.5 },
+  "ownHistoryDays": 14
+}

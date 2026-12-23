@@ -15,3 +15,27 @@ export function fmtDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return short.format(new Date(y, m - 1, d));
 }
+
+/** "Mar 12–19", or "Feb 26–Mar 5" across months. */
+export function fmtRange(out: string, back: string): string {
+  const same = out.slice(0, 7) === back.slice(0, 7);
+  return `${fmtDate(out)}–${same ? Number(back.slice(8)) : fmtDate(back)}`;
+}
+
+/** "3h 5m" */
+export function fmtMinutes(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? `${h}h` : '', m ? `${m}m` : ''].filter(Boolean).join(' ') || '0m';
+}
+
+const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+
+/** "6 hours ago" */
+export function fmtAge(iso: string, now = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return ago(minutes, 'minute');
+  if (minutes < 48 * 60) return ago(Math.floor(minutes / 60), 'hour');
+  return ago(Math.floor(minutes / 1440), 'day');
+}
