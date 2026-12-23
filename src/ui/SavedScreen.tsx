@@ -2,7 +2,7 @@ import type { Settings, Trip } from '../logic/types';
 import { compare } from '../logic/points';
 import { describeRoute, findPlace } from '../logic/geo';
 import { FACTS } from '../logic/data';
-import { fmtDate, todayISO } from '../logic/dates';
+import { fmtDate, fmtRange, todayISO } from '../logic/dates';
 import { fmtUsd } from '../logic/money';
 import { BadgeChip, Header, Icon, Says } from './bits';
 
@@ -23,12 +23,12 @@ export function SavedScreen({
       <Header title="Saved" sub="Trips you've priced" mood={trips.length ? 'happy' : 'think'} />
       {trips.length === 0 && (
         <section className="part empty">
-          <Says mood="think">Nothing here yet. Every trip you compare gets saved here.</Says>
+          <Says mood="think">Nothing here yet. Trips you price and finds you save land here.</Says>
         </section>
       )}
       {trips.map((t) => {
         const best = compare(t, describeRoute(t.from, t.to), FACTS, settings, today).best;
-        const dates = t.depart ? `${fmtDate(t.depart)}${t.round && t.ret ? `–${fmtDate(t.ret)}` : ''}` : t.round ? 'round trip' : 'one-way';
+        const dates = t.depart ? `${t.round && t.ret ? fmtRange(t.depart, t.ret) : fmtDate(t.depart)}` : t.round ? 'round trip' : 'one-way';
         return (
           <article key={t.id} className="pass">
             <button className="pass-open" onClick={() => onOpen(t)}>

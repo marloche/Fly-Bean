@@ -113,7 +113,7 @@ export function TripScreen({
 
   return (
     <>
-      <Header title="Fly-Bean" sub="Where are we hopping?" />
+      <Header title="Your trip" sub="Where are we hopping?" />
 
       <section className="ticket" aria-label="Route">
         <div className="ends">

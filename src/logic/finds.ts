@@ -1,7 +1,7 @@
 // Scores, ranks and explains found flights. Shared by the app and the Worker, so it touches no storage and no network.
 import rankingJson from '../data/ranking.json';
 import { fmtUsd } from './money';
-import type { Zone } from './types';
+import type { Trip, Zone } from './types';
 
 export type TripLength = 'weekend' | 'week' | 'two-weeks';
 export type Tier = 'unreal' | 'great' | 'good';
@@ -193,3 +193,20 @@ export function rankFinds(places: Destination[], filters: Filters, today: string
   }
   return finds.sort(byRank);
 }
+
+/** A find as a trip the Compare page can open. It isn't saved until the user says so. */
+export const tripFromFind = (f: Rated, now: string): Trip => ({
+  id: `find-${f.option.id}-${f.priceCents}`, // the same flight at a new price is a new trip
+  createdAt: now,
+  updatedAt: now,
+  from: f.option.from,
+  to: f.option.to,
+  round: true,
+  depart: f.option.out,
+  ret: f.option.back,
+  travelers: 1,
+  cabin: 'economy',
+  cashCents: f.priceCents,
+  boostCpp: null,
+  overrides: {},
+});

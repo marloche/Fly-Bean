@@ -80,6 +80,17 @@ export function Header({ title, sub, mood = 'happy' }: { title: string; sub?: Re
   );
 }
 
+/** Gaegu has no accented letters, so a name written in it goes without them: Medellin, Sao Paulo. */
+export const plainLetters = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '');
+
+export const Back = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <div className="backbar">
+    <button className="back" onClick={onClick}>
+      <Icon name="back" size={20} /> {plainLetters(label)}
+    </button>
+  </div>
+);
+
 /** Seeded random numbers, so the sky looks the same on every visit. */
 function seeded(seed: number) {
   let s = seed;
@@ -99,10 +110,11 @@ const STARS = (() => {
   });
 })();
 
+// Up beside the title, where there is no text to get in the way of.
 const SPARKLES = [
-  { x: 16, y: 11, s: 11 },
-  { x: 74, y: 21, s: 8 },
-  { x: 42, y: 37, s: 7 },
+  { x: 4, y: 1.6, s: 9 },
+  { x: 63, y: 2.4, s: 11 },
+  { x: 92, y: 10.5, s: 8 },
 ];
 
 // Miami-ish skyline: [x, width, height], standing on the waterline at y = 128.
@@ -135,7 +147,7 @@ const FRONDS = [
   'M2 0 Q10 8 18 20 Q8 8 3 2Z',
 ];
 
-const Palm = ({ x, y, s, flip = false }: { x: number; y: number; s: number; flip?: boolean }) => (
+export const Palm = ({ x, y, s, flip = false }: { x: number; y: number; s: number; flip?: boolean }) => (
   <g transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${s})`}>
     <path d="M-2 70 Q-7 35 2 0" stroke="currentColor" strokeWidth="4.5" fill="none" strokeLinecap="round" />
     {FRONDS.map((d) => (
@@ -146,17 +158,16 @@ const Palm = ({ x, y, s, flip = false }: { x: number; y: number; s: number; flip
   </g>
 );
 
-/** Florida night behind everything: stars, moon, a passing plane, the city skyline and palms. Decoration only. */
-export function Sky() {
+const SceneCopy = ({ flip }: { flip: boolean }) => (
+  <svg className={`scene side ${flip ? 'flip' : ''}`} viewBox="0 0 400 150">
+    <use href="#fly-bean-scene" />
+  </svg>
+);
+
+/** The bright things in the sky: moon, a passing plane, sparkles. They sit inside the page and scroll away with it, so text never crosses them. */
+export function Overhead() {
   return (
-    <div className="sky" aria-hidden="true">
-      {STARS.map((s, i) => (
-        <span
-          key={i}
-          className={`star ${s.still ? 'still' : ''}`}
-          style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s`, animationDuration: `${s.dur}s` }}
-        />
-      ))}
+    <div className="overhead" aria-hidden="true">
       {SPARKLES.map((p, i) => (
         <svg key={i} className="sparkle" style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${i * 1.7}s` }} width={p.s} height={p.s} viewBox="0 0 10 10">
           <path d="M5 0 Q5.6 4.4 10 5 Q5.6 5.6 5 10 Q4.4 5.6 0 5 Q4.4 4.4 5 0Z" fill="#ffe9a8" />
@@ -169,11 +180,6 @@ export function Sky() {
         <circle cx="17" cy="27" r="2" fill="#f4d98a" />
         <circle cx="23" cy="34" r="1.3" fill="#f4d98a" />
         <circle cx="13" cy="19" r="1.1" fill="#f4d98a" />
-      </svg>
-
-      <svg className="wisps" viewBox="0 0 400 80" preserveAspectRatio="none">
-        <path d="M30 40 Q60 26 96 36 Q120 24 150 36 Q176 32 186 42 Q120 48 30 40Z" fill="#cfd8ff" opacity=".07" />
-        <path d="M230 62 Q258 50 290 58 Q318 46 350 58 Q372 56 380 64 Q300 70 230 62Z" fill="#cfd8ff" opacity=".06" />
       </svg>
 
       <div className="lane">
@@ -191,8 +197,31 @@ export function Sky() {
           <circle className="blink white" cx="23.5" cy="1.6" r="1.1" />
         </svg>
       </div>
+    </div>
+  );
+}
 
-      <svg className="scene" viewBox="0 0 400 150">
+/** Florida night behind everything: stars, the city skyline and palms. Decoration only. */
+export function Sky() {
+  return (
+    <div className="sky" aria-hidden="true">
+      {STARS.map((s, i) => (
+        <span
+          key={i}
+          className={`star ${s.still ? 'still' : ''}`}
+          style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s`, animationDuration: `${s.dur}s` }}
+        />
+      ))}
+      <svg className="wisps" viewBox="0 0 400 80" preserveAspectRatio="none">
+        <path d="M30 40 Q60 26 96 36 Q120 24 150 36 Q176 32 186 42 Q120 48 30 40Z" fill="#cfd8ff" opacity=".07" />
+        <path d="M230 62 Q258 50 290 58 Q318 46 350 58 Q372 56 380 64 Q300 70 230 62Z" fill="#cfd8ff" opacity=".06" />
+      </svg>
+      <div className="scenes">
+        {[0, 1].map((i) => (
+          <SceneCopy key={i} flip={i === 1} />
+        ))}
+        <svg className="scene" viewBox="0 0 400 150">
+        <g id="fly-bean-scene">
         <g fill="#211c54">
           {FAR.map(([x, w, h]) => (
             <rect key={x} x={x} y={128 - h} width={w} height={h} rx="1" />
@@ -231,13 +260,24 @@ export function Sky() {
           <Palm x={62} y={94} s={0.72} />
           <Palm x={372} y={66} s={1.05} flip />
         </g>
-      </svg>
+        </g>
+        </svg>
+        {[2, 3].map((i) => (
+          <SceneCopy key={i} flip={i === 2} />
+        ))}
+      </div>
     </div>
   );
 }
 
-type IconName = 'plane' | 'scale' | 'star' | 'heart' | 'gear' | 'swap' | 'search' | 'close';
+export type IconName = 'postcard' | 'plane' | 'scale' | 'star' | 'heart' | 'gear' | 'swap' | 'search' | 'close' | 'down' | 'back';
 const ICONS: Record<IconName, ReactNode> = {
+  postcard: (
+    <>
+      <path d="M4.5 5 H19.5 A1.5 1.5 0 0 1 21 6.5 V17.5 A1.5 1.5 0 0 1 19.5 19 H4.5 A1.5 1.5 0 0 1 3 17.5 V6.5 A1.5 1.5 0 0 1 4.5 5 Z" />
+      <path d="M14.5 8 H18 V12 H14.5 Z M6 9 H11 M6 12.5 H11 M6 16 H18" />
+    </>
+  ),
   plane: <path d="M3 13 L21 5 L15 20 L12 14 Z M12 14 L21 5" />,
   scale: (
     <>
@@ -261,6 +301,8 @@ const ICONS: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="M6 6 L18 18 M18 6 L6 18" />,
+  down: <path d="M6 9.5 L12 15.5 L18 9.5" />,
+  back: <path d="M14.5 5.5 L8 12 L14.5 18.5" />,
 };
 
 export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => (
@@ -284,6 +326,18 @@ export const ZONE_NAMES: Record<Zone, string> = {
   NA: 'US & Canada',
   PAC: 'Hawaii',
   CAR: 'Mexico, Caribbean & Central America',
+  SA: 'South America',
+  EU: 'Europe',
+  ME: 'Middle East',
+  ASIA: 'Asia',
+  OCE: 'Australia & NZ',
+};
+
+/** Short enough for a filter chip. */
+export const ZONE_SHORT: Record<Zone, string> = {
+  NA: 'US & Canada',
+  PAC: 'Hawaii',
+  CAR: 'Mexico & Caribbean',
   SA: 'South America',
   EU: 'Europe',
   ME: 'Middle East',

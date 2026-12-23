@@ -113,3 +113,9 @@ export interface CheckItem {
   partner: Partner;
   hint?: string;
 }
+
+/** The one-line Chase points answer on a find. */
+export type PointsVerdict =
+  | { kind: 'works'; chasePoints: number; partner: string; cpp: number }
+  | { kind: 'unknown'; partner: string } // can transfer, but no miles price
+  | { kind: 'cash' };

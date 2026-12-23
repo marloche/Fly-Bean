@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_FILTERS, RANKING, nonstopMinutes, rankFinds, rate, reason, type DayPrice, type DealOption, type Destination, type PriceCheck } from './finds';
+import { NO_FILTERS, RANKING, nonstopMinutes, rankFinds, rate, reason, tripFromFind, type DayPrice, type DealOption, type Destination, type PriceCheck } from './finds';
 import { addDays, fmtAge, fmtMinutes, fmtRange } from './dates';
 
 const TODAY = '2026-12-23';
@@ -179,6 +179,18 @@ describe('ranking', () => {
   it('leaves out trips that already left and finds nobody should see', () => {
     expect(rankFinds([place('A', [option({ out: TODAY })])], NO_FILTERS, TODAY)).toEqual([]);
     expect(rankFinds([place('A', [option({ usualCents: null })])], NO_FILTERS, TODAY)).toEqual([]);
+  });
+});
+
+describe('opening a find in Compare', () => {
+  it('carries the checked price and the dates over as a one-person round trip', () => {
+    const trip = tripFromFind(rate(option({ priceCents: 17_000 })), `${TODAY}T15:00:00Z`);
+    expect(trip).toMatchObject({ from: 'FLL', to: 'JFK', round: true, depart: '2027-03-12', ret: '2027-03-19', travelers: 1, cabin: 'economy', cashCents: 18_700 });
+  });
+  it('is a new trip once the price moves', () => {
+    const id = (cents: number) => tripFromFind(rate(option({ check: check({ priceCents: cents }) })), TODAY).id;
+    expect(id(18_700)).toBe(id(18_700));
+    expect(id(18_700)).not.toBe(id(19_900));
   });
 });
 

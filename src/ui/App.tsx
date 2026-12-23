@@ -1,21 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Settings, Trip } from '../logic/types';
+import { NO_FILTERS, tripFromFind, type Filters, type Find } from '../logic/finds';
+import { useFinds } from '../live/useFinds';
 import { loadDraft, loadSettings, loadTrips, saveDraft, saveSettings, saveTrips } from '../storage/store';
+import { FindsScreen } from './FindsScreen';
+import { FindDetails } from './FindDetails';
 import { TripScreen, type Draft, draftFromTrip, emptyDraft } from './TripScreen';
 import { CompareScreen } from './CompareScreen';
 import { SweetSpotsScreen } from './SweetSpotsScreen';
 import { SavedScreen } from './SavedScreen';
 import { SettingsScreen } from './SettingsScreen';
-import { Bean, Icon, Sky } from './bits';
+import { Bean, Icon, Overhead, Sky, type IconName } from './bits';
 
-type Tab = 'trip' | 'compare' | 'spots' | 'saved' | 'settings';
-const TABS: { id: Tab; label: string; icon: 'plane' | 'scale' | 'star' | 'heart' | 'gear' }[] = [
+type Tab = 'finds' | 'trip' | 'spots' | 'saved' | 'settings';
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'finds', label: 'Finds', icon: 'postcard' },
   { id: 'trip', label: 'Trip', icon: 'plane' },
-  { id: 'compare', label: 'Compare', icon: 'scale' },
   { id: 'spots', label: 'Sweet spots', icon: 'star' },
   { id: 'saved', label: 'Saved', icon: 'heart' },
   { id: 'settings', label: 'Settings', icon: 'gear' },
 ];
+
+// A page opens on top of a tab and always has a way back.
+type Page = { kind: 'find'; find: Find; shown: string } | { kind: 'compare'; trip: Trip };
+const BACK_TO: Record<Tab, string> = { finds: 'All finds', trip: 'Your trip', spots: 'Sweet spots', saved: 'Saved trips', settings: 'Settings' };
 
 export interface Toast {
   text: string;
@@ -23,14 +31,18 @@ export interface Toast {
 }
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('trip');
+  const [tab, setTab] = useState<Tab>('finds');
+  const [pages, setPages] = useState<Page[]>([]);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const finds = useFinds();
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
   const [trips, setTripsState] = useState<Trip[]>(loadTrips);
   const [draft, setDraftState] = useState<Draft>(() => loadDraft(emptyDraft(loadSettings())));
-  const [currentId, setCurrentId] = useState<string | null>(() => loadTrips()[0]?.id ?? null);
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<number>(undefined);
   const main = useRef<HTMLElement>(null);
+  const places = useRef<{ top: number; focus: string | null }[]>([]); // where each covered screen was
+  const restore = useRef<{ top: number; focus: string | null } | null>(null);
 
   const setSettings = (s: Settings) => {
     setSettingsState(s);
@@ -51,28 +63,97 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 5000);
   };
 
-  useEffect(() => {
-    main.current?.scrollTo(0, 0);
-  }, [tab]);
+  const goTo = (t: Tab) => {
+    places.current = [];
+    setPages([]);
+    setTab(t);
+  };
+  const open = (page: Page) => {
+    places.current.push({ top: main.current?.scrollTop ?? 0, focus: page.kind === 'find' ? `find-${page.find.place.id}` : null });
+    setPages([...pages, page]);
+  };
+  const replace = (page: Page) => setPages([...pages.slice(0, -1), page]);
+  const back = () => {
+    restore.current = places.current.pop() ?? null;
+    setPages(pages.slice(0, -1));
+  };
 
-  const current = trips.find((t) => t.id === currentId) ?? null;
+  // A new screen starts at its top; going back returns to the same spot and the same card.
+  useLayoutEffect(() => {
+    const to = restore.current;
+    restore.current = null;
+    main.current?.scrollTo(0, to?.top ?? 0);
+    ((to?.focus && document.getElementById(to.focus)) || main.current)?.focus({ preventScroll: true });
+  }, [tab, pages.length]);
+
+  const page = pages[pages.length - 1];
+  const below = pages[pages.length - 2];
 
   const upsertTrip = (trip: Trip) => {
     const rest = trips.filter((t) => t.id !== trip.id);
     setTrips([trip, ...rest]);
   };
 
-  const openTrip = (trip: Trip) => {
-    setCurrentId(trip.id);
-    setTab('compare');
+  const openTrip = (trip: Trip) => open({ kind: 'compare', trip });
+
+  const comparePage = (opened: Trip) => {
+    const saved = trips.find((t) => t.id === opened.id);
+    return (
+      <CompareScreen
+        trip={saved ?? opened}
+        settings={settings}
+        backLabel={below?.kind === 'find' ? below.find.place.city : BACK_TO[tab]}
+        onBack={back}
+        onSave={
+          saved
+            ? null
+            : () => {
+                upsertTrip(opened);
+                showToast({ text: 'Saved' });
+              }
+        }
+        onChange={(t) => {
+          const next = { ...t, updatedAt: new Date().toISOString() };
+          if (saved) upsertTrip(next);
+          else replace({ kind: 'compare', trip: next });
+        }}
+        onEditTrip={(t) => {
+          setDraft(draftFromTrip(t));
+          goTo('trip');
+        }}
+      />
+    );
   };
 
   return (
     <div className="app">
       <div className="stage">
         <Sky />
-        <main ref={main} className="screen">
-          {tab === 'trip' && (
+        <main ref={main} className="screen" tabIndex={-1}>
+          <Overhead />
+          {import.meta.env.DEV && finds.sample && <p className="sample">Sample: made-up fares for testing</p>}
+          {page?.kind === 'find' && (
+            <FindDetails
+              find={page.find}
+              shown={page.shown}
+              onShow={(shown) => replace({ ...page, shown })}
+              pointsFor={finds.pointsFor}
+              onBack={back}
+              onCompare={(f) => open({ kind: 'compare', trip: tripFromFind(f, new Date().toISOString()) })}
+            />
+          )}
+          {page?.kind === 'compare' && comparePage(page.trip)}
+          {!page && tab === 'finds' && (
+            <FindsScreen
+              state={finds}
+              filters={filters}
+              setFilters={setFilters}
+              onOpen={(find) => open({ kind: 'find', find, shown: find.option.id })}
+              onSettings={() => goTo('settings')}
+              onTrip={() => goTo('trip')}
+            />
+          )}
+          {!page && tab === 'trip' && (
             <TripScreen
               draft={draft}
               setDraft={setDraft}
@@ -88,20 +169,8 @@ export function App() {
               }}
             />
           )}
-          {tab === 'compare' && (
-            <CompareScreen
-              trip={current}
-              settings={settings}
-              onChange={(t) => upsertTrip({ ...t, updatedAt: new Date().toISOString() })}
-              onNewTrip={() => setTab('trip')}
-              onEditTrip={(t) => {
-                setDraft(draftFromTrip(t));
-                setTab('trip');
-              }}
-            />
-          )}
-          {tab === 'spots' && <SweetSpotsScreen />}
-          {tab === 'saved' && (
+          {!page && tab === 'spots' && <SweetSpotsScreen />}
+          {!page && tab === 'saved' && (
             <SavedScreen
               trips={trips}
               settings={settings}
@@ -113,7 +182,7 @@ export function App() {
               }}
             />
           )}
-          {tab === 'settings' && (
+          {!page && tab === 'settings' && (
             <SettingsScreen
               settings={settings}
               trips={trips}
@@ -121,7 +190,6 @@ export function App() {
               onImport={(s, t) => {
                 setSettings(s);
                 setTrips(t);
-                setCurrentId(t[0]?.id ?? null);
                 showToast({ text: `Backup loaded: ${t.length} trips` });
               }}
               toast={showToast}
@@ -150,7 +218,7 @@ export function App() {
 
       <nav className="nav" aria-label="Screens">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+          <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => goTo(t.id)}>
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>
           </button>

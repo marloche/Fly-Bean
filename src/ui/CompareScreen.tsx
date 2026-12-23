@@ -5,43 +5,33 @@ import { describeRoute } from '../logic/geo';
 import { centsToText, fmtCpp, fmtPts, fmtUsd, parseDollars, parseWhole } from '../logic/money';
 import { matchRules } from '../logic/sweetSpots';
 import { FACTS, RULES } from '../logic/data';
-import { fmtDate, todayISO } from '../logic/dates';
+import { fmtDate, fmtRange, todayISO } from '../logic/dates';
 import { SEATS_AERO_URL } from '../logic/links';
-import { BadgeChip, BalanceBar, Bean, Ext, Header, Icon, Says } from './bits';
+import { Back, BadgeChip, BalanceBar, Bean, Ext, Header, Icon } from './bits';
 
 export function tripLine(t: Trip): string {
-  const dates = t.depart ? ` · ${fmtDate(t.depart)}${t.round && t.ret ? `–${fmtDate(t.ret)}` : ''}` : t.round ? ' · round trip' : ' · one-way';
+  const dates = t.depart ? ` · ${t.round && t.ret ? fmtRange(t.depart, t.ret) : fmtDate(t.depart)}` : t.round ? ' · round trip' : ' · one-way';
   return `${t.from} → ${t.to}${dates} · ${fmtUsd(t.cashCents)} cash${t.travelers > 1 ? ` · ${t.travelers} travelers` : ''}`;
 }
 
 export function CompareScreen({
   trip,
   settings,
+  backLabel,
+  onBack,
+  onSave,
   onChange,
-  onNewTrip,
   onEditTrip,
 }: {
-  trip: Trip | null;
+  trip: Trip;
   settings: Settings;
+  backLabel: string;
+  onBack: () => void;
+  onSave: (() => void) | null; // null once the trip is in Saved
   onChange: (t: Trip) => void;
-  onNewTrip: () => void;
   onEditTrip: (t: Trip) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-
-  if (!trip) {
-    return (
-      <>
-        <Header title="Compare" mood="think" />
-        <section className="part empty">
-          <Says mood="think">No trip yet! Pick a place and a price, and I'll do the points math.</Says>
-          <button className="btn pri" onClick={onNewTrip}>
-            Price a trip
-          </button>
-        </section>
-      </>
-    );
-  }
 
   const today = todayISO();
   const route = describeRoute(trip.from, trip.to);
@@ -59,6 +49,7 @@ export function CompareScreen({
 
   return (
     <>
+      <Back label={backLabel} onClick={onBack} />
       <Header
         title="Compare"
         mood={!result.best ? 'sleepy' : result.best.badge === 'good' ? 'wow' : 'happy'}
@@ -151,6 +142,11 @@ export function CompareScreen({
         </section>
       )}
 
+      {onSave && (
+        <button className="btn pri" onClick={onSave}>
+          <Icon name="heart" size={18} /> Save this trip
+        </button>
+      )}
       <button className="btn sec" onClick={() => onEditTrip(trip)}>
         Edit this trip
       </button>
