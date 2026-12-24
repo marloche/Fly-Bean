@@ -1,8 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { Settings, Trip } from '../logic/types';
-import { NO_FILTERS, tripFromFind, type Filters, type Find } from '../logic/finds';
+import type { Settings, Trip, Zone } from '../logic/types';
+import { NO_FILTERS, tripFromFind, type Filters, type Find, type Rated } from '../logic/finds';
+import { pointsVerdict } from '../logic/points';
+import { describeRoute } from '../logic/geo';
+import { FACTS } from '../logic/data';
+import { todayISO } from '../logic/dates';
 import { useFinds } from '../live/useFinds';
-import { loadDraft, loadSettings, loadTrips, saveDraft, saveSettings, saveTrips } from '../storage/store';
+import { askRoute, type Live } from '../live/client';
+import type { RouteAsk } from '../live/api';
+import { loadDraft, loadLive, loadSettings, loadTrips, saveDraft, saveLive, saveSettings, saveTrips } from '../storage/store';
 import { FindsScreen } from './FindsScreen';
 import { FindDetails } from './FindDetails';
 import { TripScreen, type Draft, draftFromTrip, emptyDraft } from './TripScreen';
@@ -34,8 +40,9 @@ export function App() {
   const [tab, setTab] = useState<Tab>('finds');
   const [pages, setPages] = useState<Page[]>([]);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const finds = useFinds();
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
+  const [live, setLiveState] = useState<Live | null>(loadLive);
+  const { state: finds, workerStatus, setWorkerStatus } = useFinds(live, settings.homeAirports);
   const [trips, setTripsState] = useState<Trip[]>(loadTrips);
   const [draft, setDraftState] = useState<Draft>(() => loadDraft(emptyDraft(loadSettings())));
   const [toast, setToast] = useState<Toast | null>(null);
@@ -62,6 +69,23 @@ export function App() {
     setToast(t);
     toastTimer.current = window.setTimeout(() => setToast(null), 5000);
   };
+
+  const setLive = (l: Live | null) => {
+    setLiveState(l);
+    saveLive(l);
+  };
+  // Runs here on the device, so the Chase balance never goes to the Worker.
+  const pointsFor = (f: Rated, region: Zone | null) => {
+    const trip = tripFromFind(f, region, '');
+    return pointsVerdict(trip, describeRoute(trip.from, trip.to), FACTS, settings, todayISO());
+  };
+  const findPrice = live
+    ? async (ask: RouteAsk) => {
+        const reply = await askRoute(live, ask);
+        setWorkerStatus(reply.status);
+        return reply.answer;
+      }
+    : null;
 
   const goTo = (t: Tab) => {
     places.current = [];
@@ -137,15 +161,16 @@ export function App() {
               find={page.find}
               shown={page.shown}
               onShow={(shown) => replace({ ...page, shown })}
-              pointsFor={finds.pointsFor}
+              pointsFor={(f) => pointsFor(f, page.find.place.region)}
               onBack={back}
-              onCompare={(f) => open({ kind: 'compare', trip: tripFromFind(f, new Date().toISOString()) })}
+              onCompare={(f) => open({ kind: 'compare', trip: tripFromFind(f, page.find.place.region, new Date().toISOString()) })}
             />
           )}
           {page?.kind === 'compare' && comparePage(page.trip)}
           {!page && tab === 'finds' && (
             <FindsScreen
               state={finds}
+              pointsFor={(f) => pointsFor(f, f.place.region)}
               filters={filters}
               setFilters={setFilters}
               onOpen={(find) => open({ kind: 'find', find, shown: find.option.id })}
@@ -158,6 +183,8 @@ export function App() {
               draft={draft}
               setDraft={setDraft}
               settings={settings}
+              findPrice={findPrice}
+              searchesLeft={workerStatus?.left ?? null}
               onCompare={(trip) => {
                 // Re-comparing a saved trip keeps typed-in prices, unless the route or cabin changed.
                 const old = trips.find((t) => t.id === trip.id);
@@ -187,6 +214,10 @@ export function App() {
               settings={settings}
               trips={trips}
               setSettings={setSettings}
+              live={live}
+              setLive={setLive}
+              workerStatus={workerStatus}
+              setWorkerStatus={setWorkerStatus}
               onImport={(s, t) => {
                 setSettings(s);
                 setTrips(t);

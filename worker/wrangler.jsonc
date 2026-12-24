@@ -1,0 +1,11 @@
+{
+  "name": "fly-bean",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  // One search per run, 9:00 to 9:55 UTC: 4 AM in Florida, 5 AM in summer. Six runs do the scan, the rest are for retries.
+  "triggers": { "crons": ["*/5 9 * * *"] },
+  "vars": { "ORIGINS": "https://marloche.github.io,http://localhost:5185" },
+  // "wrangler d1 create fly-bean" prints the id to put here. It isn't a secret.
+  "d1_databases": [{ "binding": "DB", "database_name": "fly-bean", "database_id": "PUT-YOUR-DATABASE-ID-HERE" }]
+}

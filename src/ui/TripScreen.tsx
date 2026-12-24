@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Cabin, Settings, Trip } from '../logic/types';
+import type { RouteAnswer, RouteAsk } from '../live/api';
+import { TROUBLE_TEXT, troubleOf } from '../live/client';
+import { routeReason, type TripLength } from '../logic/finds';
+import { fmtDate, fmtRange, todayISO } from '../logic/dates';
 import { describeRoute, findPlace } from '../logic/geo';
-import { centsToText, parseDollars } from '../logic/money';
+import { centsToText, fmtUsd, parseDollars } from '../logic/money';
 import { googleFlightsUrl } from '../logic/links';
 import { Bean, Ext, Header, Icon } from './bits';
+import { stopsText } from './FindBits';
 import { PlacePicker } from './PlacePicker';
 
 export interface Draft {
@@ -16,6 +21,7 @@ export interface Draft {
   travelers: number;
   cabin: Cabin;
   cash: string;
+  found?: RouteAnswer | null; // the search that filled in the price
 }
 
 export const emptyDraft = (s: Settings): Draft => ({
@@ -49,22 +55,45 @@ const CABINS: { id: Cabin; label: string }[] = [
   { id: 'first', label: 'First' },
 ];
 
+const LENGTHS: { id: TripLength; label: string }[] = [
+  { id: 'weekend', label: 'Weekend' },
+  { id: 'week', label: '1 week' },
+  { id: 'two-weeks', label: '2 weeks' },
+];
+
 const POPULAR = ['NYC', 'MCO', 'LAX', 'LAS', 'CUN', 'SJU', 'LON', 'PAR'];
 
+const tripKey = (d: Draft) => [d.from, d.to, d.round, d.depart, d.round ? d.ret : '', d.cabin].join('|');
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
 
 export function TripScreen({
   draft,
-  setDraft,
+  setDraft: saveDraft,
   settings,
+  findPrice,
+  searchesLeft,
   onCompare,
 }: {
   draft: Draft;
   setDraft: (d: Draft) => void;
   settings: Settings;
+  findPrice: ((ask: RouteAsk) => Promise<RouteAnswer | null>) | null; // null until live prices are set up
+  searchesLeft: number | null;
   onCompare: (t: Trip) => void;
 }) {
   const [error, setError] = useState('');
+  const [flexible, setFlexible] = useState(false);
+  const [length, setLength] = useState<TripLength>('week');
+  const [searching, setSearching] = useState(false);
+  const [searchSays, setSearchSays] = useState('');
+  const latest = useRef(draft);
+  latest.current = draft;
+  // A found price belongs to its route, dates and cabin. Change one and it goes.
+  const setDraft = (d: Draft) => {
+    const moved = tripKey(d) !== tripKey(draft);
+    if (moved) setSearchSays('');
+    saveDraft(draft.found && moved ? { ...d, found: null, cash: '' } : draft.found && d.cash !== draft.cash ? { ...d, found: null } : d);
+  };
   // With no destination yet, the "where to?" search starts open, but without popping the keyboard.
   const [picking, setPickingState] = useState<'from' | 'to' | null>(() => (draft.to ? null : 'to'));
   const [tapped, setTapped] = useState(false);
@@ -79,6 +108,35 @@ export function TripScreen({
   const to = findPlace(draft.to);
   const unknown = [draft.from, draft.to].filter((c) => c && !findPlace(c));
   const ready = draft.from.length >= 3 && draft.to.length >= 3;
+
+  const cost = flexible ? 2 : 1;
+  const find = async () => {
+    if (!findPrice || searching) return;
+    if (!ready) return setSearchSays('Pick where you are flying from and to first.');
+    if (!flexible && (!draft.depart || (draft.round && !draft.ret))) return setSearchSays('Pick your dates, or choose flexible.');
+    if (!flexible && (draft.depart < todayISO() || (draft.round && draft.ret < draft.depart))) return setSearchSays('Check the dates: they are in the past or the wrong way round.');
+    const airports = (code: string) => findPlace(code)?.airports ?? [code];
+    const asked = tripKey(draft);
+    setSearching(true);
+    setSearchSays('');
+    try {
+      const a = await findPrice({
+        from: airports(draft.from), to: airports(draft.to), cabin: draft.cabin, round: draft.round,
+        out: flexible ? '' : draft.depart, back: flexible || !draft.round ? '' : draft.ret, flexible, length,
+      });
+      const now = latest.current;
+      if (tripKey(now) !== asked) setSearchSays('You changed the trip while I was looking, so I left the price alone.');
+      else if (!a) setSearchSays('No flights found for that. Try other dates.');
+      else {
+        saveDraft({ ...now, depart: a.out, ret: a.back, cash: centsToText(a.priceCents), found: a });
+        setFlexible(false);
+        setError('');
+      }
+    } catch (e) {
+      setSearchSays(`${TROUBLE_TEXT[troubleOf(e)]} You can still type a price below.`);
+    }
+    setSearching(false);
+  };
 
   const compare = () => {
     const cashCents = parseDollars(draft.cash);
@@ -190,7 +248,27 @@ export function TripScreen({
             Round trip
           </button>
         </div>
-        <div className="grid2">
+        {findPrice && (
+          <div className="chips" role="group" aria-label="Dates">
+            <button className={`chip ${flexible ? '' : 'on'}`} aria-pressed={!flexible} onClick={() => setFlexible(false)}>
+              Exact dates
+            </button>
+            <button className={`chip ${flexible ? 'on' : ''}`} aria-pressed={flexible} onClick={() => setFlexible(true)}>
+              Flexible
+            </button>
+          </div>
+        )}
+        {flexible && draft.round && (
+          <div className="chips" role="group" aria-label="Trip length">
+            {LENGTHS.map((l) => (
+              <button key={l.id} className={`chip ${length === l.id ? 'on' : ''}`} aria-pressed={length === l.id} onClick={() => setLength(l.id)}>
+                {l.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {flexible && <p className="muted small">I'll look for the cheapest dates in the next 6 months.</p>}
+        <div className="grid2" hidden={flexible}>
           <label>
             <span className="label">Leave</span>
             <input className="field num" type="date" value={draft.depart} onChange={(e) => set('depart', e.target.value)} />
@@ -231,6 +309,34 @@ export function TripScreen({
         </div>
         {draft.cabin !== 'economy' && <p className="note small">Fly-Bean only estimates economy. For this cabin, type in the prices you find.</p>}
       </section>
+
+      {findPrice && (
+        <section className="part">
+          <button className="btn sec" aria-disabled={searching || searchesLeft === 0} onClick={() => searchesLeft !== 0 && find()}>
+            <Icon name="search" size={18} /> {searching ? 'Looking…' : flexible ? 'Find the cheapest dates' : 'Find the price'}
+          </button>
+          <p className="muted small">
+            {searchesLeft === 0 ? 'No searches left to spend this month. Type a price below.' : `Uses ${cost} ${cost === 1 ? 'search' : 'searches'}.${searchesLeft === null ? '' : ` ${searchesLeft} left this month.`}`}
+          </p>
+          {searchSays && (
+            <p className="error small" role="alert">
+              {searchSays}
+            </p>
+          )}
+          {draft.found && (
+            <p className="small" role="status">
+              <b className="num">{fmtUsd(draft.found.priceCents)}</b> for {draft.found.back ? fmtRange(draft.found.out, draft.found.back) : fmtDate(draft.found.out)}, {draft.found.from} to {draft.found.to}
+              {draft.found.airline && `, ${draft.found.airline}`}
+              {draft.found.stops !== null && `, ${stopsText(draft.found.stops)}${draft.found.back ? ' way out' : ''}`}. {routeReason(draft.found)}{' '}
+              {draft.found.link && (
+                <Ext href={draft.found.link} className="textlink">
+                  See it on Google Flights
+                </Ext>
+              )}
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="part">
         <label>

@@ -161,6 +161,16 @@ export function reason(f: Rated, r: Ranking = RANKING): { lead: string; rest: st
   return { lead, rest };
 }
 
+/** What a one-route search says about its price, in real numbers only. */
+export function routeReason(a: { priceCents: number; typical: [number, number] | null; history: DayPrice[]; checked: boolean }): string {
+  if (!a.checked) return "From the price calendar. I couldn't check it against its history.";
+  const typical = a.typical ? ` Typical is ${fmtUsd(a.typical[0])} to ${fmtUsd(a.typical[1])}.` : '';
+  if (a.history.length < 2) return `Google has no price history for these dates.${typical}`;
+  const low = Math.min(...a.history.map(([, cents]) => cents));
+  const days = span(a.history);
+  return (a.priceCents <= low ? `Lowest in ${days} days.` : `${fmtUsd(a.priceCents - low)} above its ${days}-day low.`) + typical;
+}
+
 const TIER_ORDER: Tier[] = ['unreal', 'great', 'good'];
 const tierRank = (t: Tier | null) => (t ? TIER_ORDER.indexOf(t) : TIER_ORDER.length);
 const byRank = (a: Rated, b: Rated) => tierRank(a.tier) - tierRank(b.tier) || b.score - a.score || a.priceCents - b.priceCents;
@@ -195,7 +205,7 @@ export function rankFinds(places: Destination[], filters: Filters, today: string
 }
 
 /** A find as a trip the Compare page can open. It isn't saved until the user says so. */
-export const tripFromFind = (f: Rated, now: string): Trip => ({
+export const tripFromFind = (f: Rated, region: Zone | null, now: string): Trip => ({
   id: `find-${f.option.id}-${f.priceCents}`, // the same flight at a new price is a new trip
   createdAt: now,
   updatedAt: now,
@@ -209,4 +219,5 @@ export const tripFromFind = (f: Rated, now: string): Trip => ({
   cashCents: f.priceCents,
   boostCpp: null,
   overrides: {},
+  flight: { airline: f.airline, airlineCode: f.airlineCode, stops: f.stops, zone: region, miles: f.option.miles },
 });

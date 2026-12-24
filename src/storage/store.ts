@@ -1,11 +1,15 @@
 // localStorage, every key prefixed "fly-bean:" because all marloche.github.io apps share one origin.
 import type { Settings, Trip } from '../logic/types';
 import { FACTS } from '../logic/data';
+import type { FindsReply } from '../live/api';
+import type { Live } from '../live/client';
 
 const K = {
   settings: 'fly-bean:settings',
   trips: 'fly-bean:trips',
   draft: 'fly-bean:draft',
+  live: 'fly-bean:live', // Worker address and passcode; never part of a backup
+  finds: 'fly-bean:finds', // the last finds, for opening offline
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -31,6 +35,19 @@ export const loadTrips = (): Trip[] => read<Trip[]>(K.trips, []);
 export const saveTrips = (t: Trip[]) => write(K.trips, t);
 export const loadDraft = <T,>(fallback: T): T => read<T>(K.draft, fallback);
 export const saveDraft = (d: unknown) => write(K.draft, d);
+
+export const loadLive = (): Live | null => read<Live | null>(K.live, null);
+export const saveLive = (l: Live | null) => (l ? write(K.live, l) : localStorage.removeItem(K.live));
+
+export const loadCachedFinds = (): FindsReply | null => read<FindsReply | null>(K.finds, null);
+export const clearCachedFinds = () => localStorage.removeItem(K.finds);
+export function saveCachedFinds(f: FindsReply) {
+  try {
+    write(K.finds, f);
+  } catch {
+    clearCachedFinds(); // storage is full: finds can be read again, trips can't
+  }
+}
 
 export interface Backup {
   app: 'fly-bean';

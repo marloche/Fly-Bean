@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { NO_FILTERS, isFiltered, rankFinds, type Filters, type Find, type TripLength } from '../logic/finds';
-import type { Zone } from '../logic/types';
+import type { PointsVerdict, Zone } from '../logic/types';
+import { TROUBLE_TEXT } from '../live/client';
 import { fmtAge, todayISO } from '../logic/dates';
 import { fmtUsd } from '../logic/money';
 import { SCAN_STEPS, type FindsState } from '../live/useFinds';
@@ -18,6 +19,7 @@ const PRICES = [15_000, 25_000, 40_000, 60_000, 100_000];
 
 export function FindsScreen({
   state,
+  pointsFor,
   filters,
   setFilters,
   onOpen,
@@ -25,6 +27,7 @@ export function FindsScreen({
   onTrip,
 }: {
   state: FindsState;
+  pointsFor: (f: Find) => PointsVerdict;
   filters: Filters;
   setFilters: (f: Filters) => void;
   onOpen: (f: Find) => void;
@@ -57,8 +60,14 @@ export function FindsScreen({
             {byHand('sec')}
           </StateCard>
         )}
+        {status === 'ready' && !offline && (
+          <>
+            <StateCard kind="setup" says="Connected! I'll look every morning, or right now if you like." />
+            <LookAgain state={state} />
+          </>
+        )}
         {status === 'error' && !offline && (
-          <StateCard kind="error" says="I couldn't reach your Worker. Try again, or check its address and passcode.">
+          <StateCard kind="error" says={state.trouble && state.trouble !== 'unreachable' ? TROUBLE_TEXT[state.trouble] : "I couldn't reach your Worker. Try again, or check its address and passcode."}>
             <button className="btn pri" onClick={state.retry}>
               Try again
             </button>
@@ -86,7 +95,7 @@ export function FindsScreen({
         )}
         {status === 'error' && !offline && (
           <p className="stale" role="status">
-            Couldn't reach your Worker, so these are the last finds I have.{' '}
+            {state.trouble ? TROUBLE_TEXT[state.trouble] : "I couldn't reach your Worker."} These are the last finds I have.{' '}
             <button className="textlink" onClick={state.retry}>
               Try again
             </button>
@@ -113,7 +122,7 @@ export function FindsScreen({
                 </figure>
               )}
             </div>
-            <PointsLine v={state.pointsFor(top)} />
+            <PointsLine v={pointsFor(top)} />
           </article>
         ) : isFiltered(filters) && file.places.length > 0 ? (
           <section className="part empty">
@@ -132,7 +141,7 @@ export function FindsScreen({
         <div className="finds-rest">
           <h2 className="hand big-hand">More good ones</h2>
           {rest.map((f) => (
-            <Row key={f.place.id} f={f} onOpen={onOpen} points={<PointsLine v={state.pointsFor(f)} />} />
+            <Row key={f.place.id} f={f} onOpen={onOpen} points={<PointsLine v={pointsFor(f)} />} />
           ))}
           {lookAgain}
         </div>
@@ -246,9 +255,11 @@ function LookAgain({ state }: { state: FindsState }) {
   const { scanStep, searchesLeft } = state;
   if (state.offline || searchesLeft === null) return null;
   const busy = scanStep !== null;
+  const trouble = !busy && state.status === 'ready' && state.trouble && state.trouble !== 'no-searches' && <p className="stale" role="status">{TROUBLE_TEXT[state.trouble]}</p>;
   if (!busy && searchesLeft < 1) return <p className="again muted small">No searches left to spend this month. I still look every morning.</p>;
   return (
     <div className="again">
+      {trouble}
       <button className="btn sec" aria-disabled={busy} onClick={() => !busy && state.scan()}>
         <Icon name="search" size={18} /> {busy ? `Looking, ${scanStep} of ${SCAN_STEPS}` : 'Look again now'}
       </button>

@@ -1,5 +1,6 @@
-import type { Badge, Band, Bonus, CheckItem, Facts, Option, Partner, Pricing, Settings, Thresholds, Trip } from './types';
-import type { Route } from './geo';
+import type { AirlinePartners, Badge, Band, Bonus, CheckItem, Facts, Option, Partner, PointsVerdict, Pricing, Settings, Thresholds, Trip } from './types';
+import { findPlace, routeKey, type Route } from './geo';
+import { AIRLINES } from './data';
 
 /** Cents of cash saved per Chase point: (cash - award taxes) / points. */
 export function cpp(cashCents: number, taxCents: number, points: number): number {
@@ -32,16 +33,35 @@ export function bandPoints(bands: Band[], miles: number): number | null {
 export const pricingFor = (partner: Partner, key: string | null): Pricing | undefined =>
   key ? partner.routes[key] : undefined;
 
+/** Partners that can book every airline on the flight ("AA/BA"), best known first. */
+export function bookedBy(airlineCode: string): { partners: string[]; estimates: string[] } {
+  const known = airlineCode.split('/').map((code) => AIRLINES.find((a) => a.code === code));
+  const everyone = (list: (a: AirlinePartners) => string[]) => {
+    const [first, ...rest] = known.map((a) => (a ? list(a) : []));
+    return first.filter((id) => rest.every((r) => r.includes(id)));
+  };
+  return { partners: everyone((a) => a.partners), estimates: everyone((a) => a.estimates ?? []) };
+}
+
+/** A found flight knows its own distance and region, even where Fly-Bean's airport list doesn't. */
+export function flightRoute(trip: Trip, route: Route): Route {
+  const from = findPlace(trip.from)?.zone;
+  const f = trip.flight;
+  return f && from && f.zone ? { ...route, key: routeKey(from, f.zone), miles: f.miles } : route;
+}
+
 export interface Comparison {
   options: Option[]; // ranked, best cents per point first
   check: CheckItem[]; // partners that fly the route but need a price typed in
   best: Option | null; // best option the balance covers that isn't poor value
 }
 
-export function compare(trip: Trip, route: Route, facts: Facts, settings: Settings, today: string): Comparison {
+export function compare(trip: Trip, given: Route, facts: Facts, settings: Settings, today: string): Comparison {
   const legs = trip.round ? 2 : 1;
   const people = trip.travelers;
   const t = settings.thresholds;
+  const route = flightRoute(trip, given);
+  const books = trip.flight ? bookedBy(trip.flight.airlineCode) : null;
   const options: Option[] = [];
   const check: CheckItem[] = [];
 
@@ -70,7 +90,9 @@ export function compare(trip: Trip, route: Route, facts: Facts, settings: Settin
 
   for (const partner of facts.partners) {
     const pricing = pricingFor(partner, route.key);
-    if (!pricing) continue;
+    if (!pricing || (books && !books.partners.includes(partner.id))) continue;
+    // Distance charts price each nonstop flight, so with stops there is no honest estimate.
+    const canEstimate = trip.cabin === 'economy' && (!books || (books.estimates.includes(partner.id) && (pricing.kind !== 'distance' || trip.flight!.stops === 0)));
     const entered = trip.overrides[partner.id];
     let miles: number | null = null;
     let tax = 0;
@@ -79,11 +101,11 @@ export function compare(trip: Trip, route: Route, facts: Facts, settings: Settin
     if (entered) {
       miles = entered.points;
       tax = entered.taxCents;
-    } else if (trip.cabin === 'economy' && pricing.kind === 'fare') {
+    } else if (canEstimate && pricing.kind === 'fare') {
       tax = pricing.taxPerOneWayCents * legs;
       if (trip.cashCents > tax) miles = roundUpTo((trip.cashCents - tax) / pricing.valueCpp, 100);
       note = pricing.note;
-    } else if (trip.cabin === 'economy' && pricing.kind === 'distance' && route.miles !== null) {
+    } else if (canEstimate && pricing.kind === 'distance' && route.miles !== null) {
       const oneWay = bandPoints(pricing.bands, route.miles);
       if (oneWay !== null) {
         miles = oneWay * legs;
@@ -126,4 +148,16 @@ export function compare(trip: Trip, route: Route, facts: Facts, settings: Settin
   options.sort((a, b) => b.cpp - a.cpp);
   const best = options.find((o) => o.affordable && o.badge !== 'poor') ?? null;
   return { options, check, best };
+}
+
+/** The one-line answer for a found flight. The portal alone never counts as "points work". */
+export function pointsVerdict(trip: Trip, route: Route, facts: Facts, settings: Settings, today: string): PointsVerdict {
+  const { options, check } = compare(trip, route, facts, settings, today);
+  const portal = options.find((o) => o.id === 'portal')!;
+  const works = options.find((o) => o.id !== 'portal' && o.affordable && o.badge !== 'poor' && o.cpp > portal.cpp);
+  if (works) return { kind: 'works', chasePoints: works.chaseToMove, partner: works.name, cpp: works.cpp };
+  const order = bookedBy(trip.flight?.airlineCode ?? '').partners;
+  const rank = (p: Partner) => (p.status === 'chase.com' ? 0 : 100) + order.indexOf(p.id);
+  const unknown = check.map((c) => c.partner).sort((a, b) => rank(a) - rank(b))[0];
+  return unknown ? { kind: 'unknown', partner: unknown.name } : { kind: 'cash' };
 }

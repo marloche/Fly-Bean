@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { NO_FILTERS, RANKING, nonstopMinutes, rankFinds, rate, reason, tripFromFind, type DayPrice, type DealOption, type Destination, type PriceCheck } from './finds';
+import { AIRLINES, FACTS } from './data';
+import { describeRoute } from './geo';
+import { pointsVerdict } from './points';
+import type { Settings, Zone } from './types';
 import { addDays, fmtAge, fmtMinutes, fmtRange } from './dates';
 
 const TODAY = '2026-12-23';
@@ -184,13 +188,53 @@ describe('ranking', () => {
 
 describe('opening a find in Compare', () => {
   it('carries the checked price and the dates over as a one-person round trip', () => {
-    const trip = tripFromFind(rate(option({ priceCents: 17_000 })), `${TODAY}T15:00:00Z`);
+    const trip = tripFromFind(rate(option({ priceCents: 17_000 })), 'NA', `${TODAY}T15:00:00Z`);
     expect(trip).toMatchObject({ from: 'FLL', to: 'JFK', round: true, depart: '2027-03-12', ret: '2027-03-19', travelers: 1, cabin: 'economy', cashCents: 18_700 });
   });
   it('is a new trip once the price moves', () => {
-    const id = (cents: number) => tripFromFind(rate(option({ check: check({ priceCents: cents }) })), TODAY).id;
+    const id = (cents: number) => tripFromFind(rate(option({ check: check({ priceCents: cents }) })), 'NA', TODAY).id;
     expect(id(18_700)).toBe(id(18_700));
     expect(id(18_700)).not.toBe(id(19_900));
+  });
+});
+
+describe('points check on a find', () => {
+  const settings: Settings = { balance: 100_000, homeAirports: ['FLL', 'MIA'], thresholds: { good: 1.5, poor: 1 }, bonuses: [] };
+  const verdict = (over: Partial<DealOption>, region: Zone | null = 'NA', s = settings) => {
+    const trip = tripFromFind(rate(option({ check: null, ...over })), region, TODAY);
+    return pointsVerdict(trip, describeRoute(trip.from, trip.to), FACTS, s, TODAY);
+  };
+  it('works when a partner that books the airline beats the portal', () => {
+    expect(verdict({})).toMatchObject({ kind: 'works', partner: 'JetBlue', chasePoints: 14_000 });
+    expect((verdict({}) as { cpp: number }).cpp).toBeCloseTo(1.342, 3); // points round up to the next 100
+  });
+  it('only counts partners that can book the airline', () => {
+    expect(verdict({ airlineCode: 'DL' })).toEqual({ kind: 'unknown', partner: 'Air France-KLM' });
+    expect(verdict({ airlineCode: 'UA' })).toEqual({ kind: 'unknown', partner: 'United' });
+    expect(verdict({ airlineCode: 'AA/BA' }, 'EU')).toEqual({ kind: 'unknown', partner: 'British Airways' });
+    expect(verdict({ airlineCode: 'AA/DL' })).toEqual({ kind: 'cash' });
+  });
+  it('says pay cash when the portal is the only way', () => {
+    expect(verdict({ airlineCode: 'F9' })).toEqual({ kind: 'cash' });
+    expect(verdict({ airlineCode: '' })).toEqual({ kind: 'cash' });
+    expect(verdict({ to: 'ZZZ' }, null)).toEqual({ kind: 'cash' });
+  });
+  it('does not estimate a per-flight chart when there are stops', () => {
+    const far = { airlineCode: 'AA', to: 'JFK', priceCents: 60_000, usualCents: 90_000 };
+    expect(verdict(far)).toMatchObject({ kind: 'works', partner: 'British Airways' });
+    expect(verdict({ ...far, stops: 1 })).toEqual({ kind: 'unknown', partner: 'British Airways' });
+  });
+  it('does not work when the balance falls short', () => {
+    expect(verdict({}, 'NA', { ...settings, balance: 5_000 })).toEqual({ kind: 'cash' });
+  });
+  it('has a source and date per airline, and only real partners', () => {
+    const ids = FACTS.partners.map((p) => p.id);
+    for (const a of AIRLINES) {
+      expect(a.source).toMatch(/^https:/);
+      expect(a.verified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      for (const id of [...a.partners, ...(a.estimates ?? [])]) expect(ids).toContain(id);
+    }
+    expect(new Set(AIRLINES.map((a) => a.code)).size).toBe(AIRLINES.length);
   });
 });
 

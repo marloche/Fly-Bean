@@ -2,3 +2,7 @@ node_modules
 dist
 *.local
 .env
+
+# Worker: local secrets and wrangler files
+.dev.vars*
+.wrangler

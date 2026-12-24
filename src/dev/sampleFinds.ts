@@ -1,7 +1,6 @@
 // Made-up fares for development and screenshots. Never part of the live build: see useFinds.
 // Open the dev server with ?sample, or ?sample=setup | loading | empty | offline | offline-empty | error | error-old | no-searches.
-import type { DayPrice, DealOption, Destination, FindsFile, Rated, TripLength } from '../logic/finds';
-import type { PointsVerdict } from '../logic/types';
+import type { DayPrice, DealOption, Destination, FindsFile, TripLength } from '../logic/finds';
 import type { FindsState } from '../live/useFinds';
 import { addDays, todayISO } from '../logic/dates';
 import { googleFlightsUrl } from '../logic/links';
@@ -171,15 +170,6 @@ const PLACES: Destination[] = [
 
 const FILE: FindsFile = { scannedAt: hoursAgo(5), homes: ['FLL', 'MIA'], places: PLACES };
 
-// Stand-in answers until the real points check runs on the device.
-const PARTNER: Record<string, string> = { AA: 'British Airways', BA: 'British Airways', DL: 'Flying Blue', UA: 'United', VS: 'Virgin Atlantic', B6: 'JetBlue', LO: 'Aeroplan', LH: 'Aeroplan', AV: 'Aeroplan' };
-const pointsFor = (f: Rated): PointsVerdict => {
-  const partner = PARTNER[f.airlineCode];
-  if (!partner) return { kind: 'cash' };
-  if (f.airlineCode === 'B6' && f.option.to === 'JFK') return { kind: 'works', chasePoints: Math.ceil((f.priceCents - 1120) / 1.35 / 1000) * 1000, partner, cpp: 1.35 };
-  return { kind: 'unknown', partner };
-};
-
 type Update = (change: (s: FindsState) => FindsState) => void;
 
 export function sampleState(name: string, update: Update): FindsState {
@@ -193,7 +183,7 @@ export function sampleState(name: string, update: Update): FindsState {
     update((s) => ({ ...s, status: 'loading' }));
     setTimeout(() => update((s) => ({ ...s, status: 'error' })), 1500);
   };
-  const base: FindsState = { ...NOT_SET_UP, sample: true, status: 'ready', file: FILE, searchesLeft: 48, pointsFor, scan: () => scan(), retry };
+  const base: FindsState = { ...NOT_SET_UP, sample: true, status: 'ready', file: FILE, searchesLeft: 48, scan: () => scan(), retry };
   switch (name) {
     case 'setup':
       return { ...base, status: 'setup', file: null };

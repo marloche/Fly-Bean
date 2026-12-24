@@ -4,6 +4,9 @@ import { FACTS } from '../logic/data';
 import { fmtPts, parseWhole } from '../logic/money';
 import { addDays, todayISO } from '../logic/dates';
 import { makeBackup, parseBackup } from '../storage/store';
+import { TROUBLE_TEXT, cleanUrl, getStatus, troubleOf, type Live } from '../live/client';
+import type { Status } from '../live/api';
+import { fmtAge } from '../logic/dates';
 import { Header } from './bits';
 import type { Toast } from './App';
 
@@ -11,12 +14,20 @@ export function SettingsScreen({
   settings,
   trips,
   setSettings,
+  live,
+  setLive,
+  workerStatus,
+  setWorkerStatus,
   onImport,
   toast,
 }: {
   settings: Settings;
   trips: Trip[];
   setSettings: (s: Settings) => void;
+  live: Live | null;
+  setLive: (l: Live | null) => void;
+  workerStatus: Status | null;
+  setWorkerStatus: (s: Status) => void;
   onImport: (s: Settings, t: Trip[]) => void;
   toast: (t: Toast) => void;
 }) {
@@ -88,6 +99,8 @@ export function SettingsScreen({
           <input className="field code" value={homes} onChange={(e) => setHomes(e.target.value)} onBlur={saveHomes} />
         </label>
       </section>
+
+      <LivePrices live={live} setLive={setLive} status={workerStatus} setStatus={setWorkerStatus} />
 
       <section className="part">
         <h2 className="hand big-hand">Value lines (¢ per point)</h2>
@@ -177,5 +190,74 @@ export function SettingsScreen({
         Fly-Bean · build {__BUILD__} · facts reviewed {FACTS.lastReviewed}. Compares only: it never moves points or books.
       </p>
     </>
+  );
+}
+
+function LivePrices({ live, setLive, status, setStatus }: { live: Live | null; setLive: (l: Live | null) => void; status: Status | null; setStatus: (s: Status) => void }) {
+  const [url, setUrl] = useState(live?.url ?? '');
+  const [passcode, setPasscode] = useState(live?.passcode ?? '');
+  const [busy, setBusy] = useState(false);
+  const [says, setSays] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const test = async () => {
+    const clean = cleanUrl(url);
+    if (!clean) return setSays({ ok: false, text: 'The address should look like https://fly-bean.your-name.workers.dev' });
+    if (!passcode.trim()) return setSays({ ok: false, text: 'Type the passcode too.' });
+    const next = { url: clean, passcode: passcode.trim() };
+    setBusy(true);
+    setSays(null);
+    try {
+      const s = await getStatus(next);
+      setUrl(clean);
+      if (live?.url !== next.url || live.passcode !== next.passcode) setLive(next);
+      setStatus(s);
+      setSays(s.problem ? { ok: false, text: `Connected, but: ${TROUBLE_TEXT[s.problem]}` } : { ok: true, text: 'Connected and saved.' });
+    } catch (e) {
+      setSays({ ok: false, text: TROUBLE_TEXT[troubleOf(e)] });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="part">
+      <h2 className="hand big-hand">Live prices</h2>
+      <label>
+        <span className="label">Worker address</span>
+        <input className="field" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://fly-bean.your-name.workers.dev" value={url} onChange={(e) => setUrl(e.target.value)} />
+      </label>
+      <label>
+        <span className="label">Passcode</span>
+        <input className="field" type="password" autoComplete="off" value={passcode} onChange={(e) => setPasscode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && test()} />
+      </label>
+      <p className="muted small">Both stay on this device and are left out of backups.</p>
+      <div className="actions">
+        <button className="btn small sec" aria-disabled={busy} onClick={() => !busy && test()}>
+          {busy ? 'Testing…' : 'Save and test'}
+        </button>
+        {live && (
+          <button
+            className="btn small ghost"
+            onClick={() => {
+              setLive(null);
+              setUrl('');
+              setPasscode('');
+              setSays({ ok: true, text: 'Disconnected.' });
+            }}
+          >
+            Disconnect
+          </button>
+        )}
+      </div>
+      {says && (
+        <p className={says.ok ? 'fine-note small' : 'error small'} role="status">
+          {says.text}
+        </p>
+      )}
+      {live && status && (
+        <p className="small num">
+          {status.left} searches left to spend this month. Last scan: {status.lastScan ? fmtAge(status.lastScan) : 'none yet'}.
+        </p>
+      )}
+    </section>
   );
 }

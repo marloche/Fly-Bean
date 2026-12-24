@@ -100,7 +100,7 @@ export function CompareScreen({
       {result.check.length > 0 && (
         <section className="part">
           <h2 className="hand big-hand">Check these too</h2>
-          <p className="muted small">These partners fly the route but price by date. Look up the miles, type them in, and they join the ranking.</p>
+          <p className="muted small">{trip.flight ? `These partners can book ${trip.flight.airline}, but I don't know the price in miles.` : 'These partners fly the route but price by date.'} Look up the miles, type them in, and they join the ranking.</p>
           {result.check.map((c) => (
             <CheckRow
               key={c.partner.id}

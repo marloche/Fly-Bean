@@ -63,8 +63,8 @@
             { "maxMiles": null, "points": 22500 }
           ],
           "taxPerOneWayCents": 560,
-          "note": "Partner chart within North America, priced by flight distance. Partner flights (e.g. United) may add a booking fee.",
-          "source": "https://www.pointsyeah.com/insider/airlines/aeroplan-award-chart", "verified": "2026-12-15"
+          "note": "Starting price by flight distance. Air Canada and United flights often cost more.",
+          "source": "https://www.pointsyeah.com/insider/airlines/aeroplan-award-chart", "verified": "2026-12-24"
         },
         "CAR-NA": { "kind": "manual", "hint": "Priced by distance on Aeroplan's chart." },
         "NA-SA": { "kind": "manual", "hint": "Priced by distance on Aeroplan's chart." },

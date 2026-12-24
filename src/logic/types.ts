@@ -85,6 +85,8 @@ export interface Trip {
   cashCents: number; // per person, whole trip
   boostCpp: number | null; // a Points Boost the user saw in Chase Travel
   overrides: Record<string, PriceOverride>; // by partner id
+  // Set when the trip is one found flight, so only partners that can book it count.
+  flight?: { airline: string; airlineCode: string; stops: number; zone: Zone | null; miles: number | null };
 }
 
 export type Badge = 'good' | 'ok' | 'poor';
@@ -107,6 +109,16 @@ export interface Option {
   bookUrl: string;
   note?: string;
   warning?: string;
+}
+
+/** Which Chase partners can book an airline. Best known first. */
+export interface AirlinePartners {
+  code: string;
+  name: string;
+  partners: string[];
+  estimates?: string[]; // partners whose chart or fare estimate holds for this airline
+  source: string;
+  verified: string;
 }
 
 export interface CheckItem {

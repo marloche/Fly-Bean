@@ -18,7 +18,7 @@ export function FindDetails({
   find: Find;
   shown: string; // id of the option on screen
   onShow: (id: string) => void;
-  pointsFor: (f: Rated) => PointsVerdict | null;
+  pointsFor: (f: Rated) => PointsVerdict;
   onBack: () => void;
   onCompare: (f: Rated) => void;
 }) {
@@ -53,7 +53,10 @@ export function FindDetails({
           <section className="part">
             <h2 className="hand big-hand">Price history</h2>
             {f.history.length > 1 ? (
-              <HistoryChart key={f.option.id} f={f} />
+              <>
+                <HistoryChart key={f.option.id} f={f} />
+                {f.historyFrom === 'own' && <p className="muted small">The lowest price I've seen each day for this route and trip length.</p>}
+              </>
             ) : (
               <p>{f.checked ? 'Google has no price history for these dates.' : 'Not checked yet. I check the 3 best new finds each morning.'}</p>
             )}
