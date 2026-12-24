@@ -16,7 +16,7 @@ Inside this repo, the vault's folder and naming rules don't apply, but its safet
 - Lint / format: type-check runs in `npm run build`
 - Dev server in the Claude browser pane: the `fly-bean` entry in the vault's `.claude/launch.json` (port 5185)
 - Data: `src/data/program-facts.json`, `sweet-spots.json`, `airports.json` (see README)
-- Release / deploy: push to `main` → GitHub Actions → Pages (always needs my OK)
+- Release / deploy: push to `main` → GitHub Actions → Pages
 
 ## Conventions
 - Code style: match Penny-Pig and Munch-Meter; logic in `src/logic/` with unit tests, no network calls in tests.
