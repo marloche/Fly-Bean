@@ -31,6 +31,7 @@ Anything else (United, Flying Blue, Virgin Atlantic, international routes, premi
 All program facts live in `src/data/`, not in the logic:
 
 - `program-facts.json`: partners, ratios, portal value, thresholds, and per-route pricing. Each estimate has a `source` and a `verified` date. Route keys are two zones sorted A–Z, like `EU-NA`.
+- `more-airports.json`: every other airport with scheduled flights, from [OurAirports](https://ourairports.com/data/) (public domain). Rebuild it with `node scripts/airports.mjs path/to/airports.csv`.
 - `airline-partners.json`: which Chase partners can book each airline, best known first. `estimates` names the partners whose chart or fare estimate holds for that airline. An airline that isn't listed counts as "no partner".
 - `ranking.json`: weights, tiers and cutoffs for finds.
 - `sweet-spots.json`: the rules shown on Compare and Sweet spots. Each needs `source` and `verified`; add `validUntil` for monthly promos so they drop off by themselves.

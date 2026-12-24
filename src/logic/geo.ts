@@ -1,5 +1,6 @@
 import airportRows from '../data/airports.json';
 import cityRows from '../data/cities.json';
+import moreRows from '../data/more-airports.json';
 import type { Zone } from './types';
 
 /** An airport, or a city group like "New York (all airports)". */
@@ -15,9 +16,19 @@ export interface Place {
   airports: string[]; // the airport itself, or every airport in the city group
 }
 
-export const AIRPORTS: Place[] = (airportRows as [string, string, string, number, number, Zone, string][]).map(
-  ([code, city, country, lat, lon, zone, aliases]) => ({ code, kind: 'airport', city, country, lat, lon, zone, aliases, airports: [code] }),
-);
+type Row = [string, string, string, number, number, Zone, string];
+const toPlace = ([code, city, country, lat, lon, zone, aliases]: Row): Place => ({ code, kind: 'airport', city, country, lat, lon, zone, aliases, airports: [code] });
+const countries = new Intl.DisplayNames('en', { type: 'region' });
+const countryNames = new Map<string, string>();
+const countryName = (code: string) => {
+  if (!countryNames.has(code)) countryNames.set(code, countries.of(code) ?? code);
+  return countryNames.get(code)!;
+};
+
+// The hand-picked airports come first, then every other one with scheduled flights (scripts/airports.mjs).
+const picked = (airportRows as Row[]).map(toPlace);
+const isPicked = new Set(picked.map((a) => a.code));
+export const AIRPORTS: Place[] = [...picked, ...(moreRows as Row[]).map((r) => toPlace([r[0], r[1], countryName(r[2]), r[3], r[4], r[5], r[6]]))];
 const airportByCode = new Map(AIRPORTS.map((a) => [a.code, a]));
 
 // A city group uses its first airport for distance and zone.
@@ -54,13 +65,15 @@ function score(p: Place, q: string): number {
   return 0;
 }
 
+const known = (p: Place) => (p.kind === 'city' || isPicked.has(p.code) ? 1 : 0);
+
 /** Places matching what someone typed: a city, airport code, country or nickname. */
 export function searchPlaces(text: string, limit = 8): Place[] {
   const q = fold(text);
   if (!q) return [];
   return PLACES.map((p) => ({ p, s: score(p, q) }))
     .filter((x) => x.s > 0)
-    .sort((a, b) => b.s - a.s || (a.p.kind === b.p.kind ? a.p.city.localeCompare(b.p.city) : a.p.kind === 'city' ? -1 : 1))
+    .sort((a, b) => b.s - a.s || known(b.p) - known(a.p) || (a.p.kind === b.p.kind ? a.p.city.localeCompare(b.p.city) : a.p.kind === 'city' ? -1 : 1))
     .slice(0, limit)
     .map((x) => x.p);
 }

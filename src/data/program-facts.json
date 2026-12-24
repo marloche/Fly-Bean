@@ -68,6 +68,7 @@
         },
         "CAR-NA": { "kind": "manual", "hint": "Priced by distance on Aeroplan's chart." },
         "NA-SA": { "kind": "manual", "hint": "Priced by distance on Aeroplan's chart." },
+        "AF-NA": { "kind": "manual" },
         "EU-NA": { "kind": "manual", "hint": "Priced by distance on Aeroplan's chart." },
         "NA-PAC": { "kind": "manual" },
         "ASIA-NA": { "kind": "manual" },
@@ -89,6 +90,7 @@
           "source": "https://www.verylvke.com/en/2025/12/19/ba-avios-partner-award-devaluation-full-chart-included/", "verified": "2026-12-15"
         },
         "CAR-NA": { "kind": "manual", "hint": "Avios on American, priced by distance." },
+        "AF-NA": { "kind": "manual" },
         "EU-NA": { "kind": "manual", "hint": "BA adds high surcharges on its own transatlantic flights." },
         "NA-SA": { "kind": "manual" }
       }
@@ -112,6 +114,7 @@
       "id": "flying-blue", "name": "Air France-KLM", "program": "Flying Blue", "ratio": 1, "status": "chase.com",
       "bookUrl": "https://wwws.airfrance.us/",
       "routes": {
+        "AF-NA": { "kind": "manual" },
         "EU-NA": { "kind": "manual", "hint": "Economy from 25,000 miles one-way; monthly Promo Rewards go lower." },
         "NA-NA": { "kind": "manual", "hint": "Books Delta flights." },
         "CAR-NA": { "kind": "manual" },
@@ -122,6 +125,7 @@
       "id": "virgin-atlantic", "name": "Virgin Atlantic", "program": "Flying Club", "ratio": 1, "status": "chase.com",
       "bookUrl": "https://www.virginatlantic.com/",
       "routes": {
+        "AF-NA": { "kind": "manual" },
         "EU-NA": { "kind": "manual" },
         "NA-NA": { "kind": "manual", "hint": "Books Delta flights." }
       }
@@ -134,6 +138,7 @@
         "NA-PAC": { "kind": "manual" },
         "CAR-NA": { "kind": "manual" },
         "NA-SA": { "kind": "manual" },
+        "AF-NA": { "kind": "manual" },
         "EU-NA": { "kind": "manual" },
         "ASIA-NA": { "kind": "manual" },
         "NA-OCE": { "kind": "manual" },

@@ -323,6 +323,7 @@ export const BadgeChip = ({ badge, cpp }: { badge: Badge; cpp: number }) => (
 );
 
 export const ZONE_NAMES: Record<Zone, string> = {
+  AF: 'Africa',
   NA: 'US & Canada',
   PAC: 'Hawaii',
   CAR: 'Mexico, Caribbean & Central America',
@@ -330,11 +331,12 @@ export const ZONE_NAMES: Record<Zone, string> = {
   EU: 'Europe',
   ME: 'Middle East',
   ASIA: 'Asia',
-  OCE: 'Australia & NZ',
+  OCE: 'Australia & Pacific',
 };
 
 /** Short enough for a filter chip. */
 export const ZONE_SHORT: Record<Zone, string> = {
+  AF: 'Africa',
   NA: 'US & Canada',
   PAC: 'Hawaii',
   CAR: 'Mexico & Caribbean',
@@ -342,7 +344,7 @@ export const ZONE_SHORT: Record<Zone, string> = {
   EU: 'Europe',
   ME: 'Middle East',
   ASIA: 'Asia',
-  OCE: 'Australia & NZ',
+  OCE: 'Australia & Pacific',
 };
 
 export function routeName(key: string): string {

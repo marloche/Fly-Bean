@@ -1,6 +1,6 @@
 // Shapes of the data files (src/data) and of what the app stores.
 
-export type Zone = 'NA' | 'PAC' | 'CAR' | 'SA' | 'EU' | 'ME' | 'ASIA' | 'OCE';
+export type Zone = 'NA' | 'PAC' | 'CAR' | 'SA' | 'EU' | 'ME' | 'ASIA' | 'OCE' | 'AF';
 export type Cabin = 'economy' | 'premium' | 'business' | 'first';
 
 export interface Band {

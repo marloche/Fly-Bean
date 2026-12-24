@@ -3,7 +3,7 @@ import type { Zone } from '../logic/types';
 import { Bean, Palm } from './bits';
 
 type Scene = 'beach' | 'city' | 'town' | 'peaks';
-const SCENES: Record<Zone, Scene> = { CAR: 'beach', PAC: 'beach', OCE: 'beach', NA: 'city', ASIA: 'city', ME: 'city', EU: 'town', SA: 'peaks' };
+const SCENES: Record<Zone, Scene> = { CAR: 'beach', PAC: 'beach', OCE: 'beach', NA: 'city', ASIA: 'city', ME: 'city', EU: 'town', AF: 'town', SA: 'peaks' };
 
 const SKIES: Record<Scene, [string, string, string, string]> = {
   beach: ['#2c2a72', '#8b4f9f', '#ff9cb8', '#ffd27a'],

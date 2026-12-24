@@ -102,6 +102,15 @@ describe('place search', () => {
     expect(r.miles).toBe(distanceMiles(findAirport('FLL')!, findAirport('JFK')!));
     expect(decodeURIComponent(googleFlightsUrl(trip({ to: 'NYC' })))).toContain('to New York on');
   });
+  it('knows airports beyond the hand-picked ones, and lists those after', () => {
+    expect(codes('boise')).toEqual(['BOI']);
+    expect(codes('portland, me')).toEqual(['PWM']);
+    expect(codes('portland')[0]).toBe('PDX');
+    expect(findAirport('WAW')).toMatchObject({ city: 'Warsaw', country: 'Poland', zone: 'EU' });
+    expect(describeRoute('MIA', 'CAI').key).toBe('AF-NA');
+    expect(new Set(AIRPORTS.map((a) => a.code)).size).toBe(AIRPORTS.length);
+    for (const a of AIRPORTS) expect(Math.abs(a.lat) <= 90 && Math.abs(a.lon) <= 180 && a.city !== '' && a.country !== '', a.code).toBe(true);
+  });
   it('only groups airports that exist', () => {
     for (const c of CITIES) for (const a of c.airports) expect(AIRPORTS.some((x) => x.code === a), `${c.code} ${a}`).toBe(true);
   });
