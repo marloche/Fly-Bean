@@ -7,5 +7,5 @@
   "triggers": { "crons": ["*/5 9 * * *"] },
   "vars": { "ORIGINS": "https://marloche.github.io,http://localhost:5185" },
   // "wrangler d1 create fly-bean" prints the id to put here. It isn't a secret.
-  "d1_databases": [{ "binding": "DB", "database_name": "fly-bean", "database_id": "PUT-YOUR-DATABASE-ID-HERE" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "fly-bean", "database_id": "253e0f75-8978-4193-bab3-a7c87df8bb3b" }]
 }
