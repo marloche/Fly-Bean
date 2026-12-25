@@ -58,7 +58,7 @@ export function FindDetails({
                 {f.historyFrom === 'own' && <p className="muted small">The lowest price I've seen each day for this route and trip length.</p>}
               </>
             ) : (
-              <p>{f.checked ? 'Google has no price history for these dates.' : 'Not checked yet. I check the 3 best new finds each morning.'}</p>
+              <p>{f.checked ? 'Google has no price history for these dates.' : 'Not checked yet. I check the 3 best new finds each time I look.'}</p>
             )}
           </section>
 

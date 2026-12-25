@@ -23,7 +23,7 @@ CREATE TABLE searches (
   id INTEGER PRIMARY KEY,
   at TEXT NOT NULL,
   month TEXT NOT NULL,
-  kind TEXT NOT NULL,     -- daily or hand
+  kind TEXT NOT NULL,     -- weekly or hand
   engine TEXT NOT NULL,
   counted INTEGER NOT NULL DEFAULT 1
 );

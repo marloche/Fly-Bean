@@ -19,5 +19,5 @@
   "nonstop": { "baseMinutes": 40, "milesPerMinute": 8 },
   "tiers": { "unrealPct": 35, "greatPct": 20, "goodPct": 10 },
   "limits": { "maxStops": 1, "maxTimeRatio": 2.5 },
-  "ownHistoryDays": 14
+  "ownHistoryDays": 8
 }

@@ -3,7 +3,7 @@ import type { DayPrice, FindsFile, TripLength } from '../logic/finds';
 import type { Cabin } from '../logic/types';
 
 export interface Status {
-  left: number; // searches free to spend by hand this month, after setting aside the daily scans
+  left: number; // searches free to spend by hand this month, after setting aside the weekly scans
   used: number; // searches counted this month
   cap: number;
   lastScan: string | null; // ISO time

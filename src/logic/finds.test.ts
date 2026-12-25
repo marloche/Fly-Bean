@@ -132,9 +132,9 @@ describe('score', () => {
 
 describe('own price history', () => {
   const seen = falling(30_000, 18_700, 23);
-  it('counts after 14 days, but never earns Great or Unreal', () => {
+  it('counts after 8 days with a sighting, but never earns Great or Unreal', () => {
     expect(rate(option({ check: null, seen }))).toMatchObject({ historyFrom: 'own', days: 23, tier: 'good' });
-    expect(rate(option({ check: null, seen: seen.slice(-13) }))).toMatchObject({ historyFrom: null, days: 0 });
+    expect(rate(option({ check: null, seen: seen.slice(-7) }))).toMatchObject({ historyFrom: null, days: 0 });
   });
 });
 

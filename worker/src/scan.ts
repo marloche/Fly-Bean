@@ -4,12 +4,12 @@ import { describeRoute, findPlace } from '../../src/logic/geo';
 import type { Problem } from '../../src/live/api';
 import { DEAL_STEPS, SCAN_STEPS } from './budget';
 import { dealsParams, flightsParams, readDeals, readFlights, type Deal } from './serpapi';
-import { dayOf, homesOf, spend, type Ctx, type Daily, type Kind } from './spend';
+import { dayOf, homesOf, spend, type Ctx, type Progress, type Kind } from './spend';
 import { checksSince, getState, historyKey, ownHistory, saveCheck, savePrices, setState, type SavedCheck } from './store';
 
 const LENGTHS: TripLength[] = ['weekend', 'week', 'two-weeks'];
 const CHECK_DAYS = 3; // a check holds this long, unless the deal's price moves
-const DEALS_GOOD_FOR = 48 * 3_600_000; // when a search keeps failing, its old deals drop out after this
+const DEALS_GOOD_FOR = 8 * 86_400_000; // a week and a day: when the weekly search fails, its old deals drop out
 const HISTORY_DAYS = 90;
 const TRIES = 2;
 const DAY = 86_400_000;
@@ -105,15 +105,15 @@ export async function runStep(ctx: Ctx, step: number, kind: Kind): Promise<StepR
 }
 
 /** One cron run does one search, so each stays small. Spare runs repeat a search that failed. */
-export async function dailyRun(ctx: Ctx): Promise<void> {
+export async function weeklyRun(ctx: Ctx): Promise<void> {
   const today = dayOf(ctx.now);
-  const saved = await getState<Daily>(ctx.env.DB, 'daily');
+  const saved = await getState<Progress>(ctx.env.DB, 'weekly');
   const { step, tries } = saved?.day === today ? saved : { step: 1, tries: 0 };
   if (step > SCAN_STEPS) return;
-  const result = await runStep(ctx, step, 'daily');
-  const next: Daily =
+  const result = await runStep(ctx, step, 'weekly');
+  const next: Progress =
     result === 'search-down' && tries + 1 < TRIES
       ? { day: today, step, tries: tries + 1 }
       : { day: today, step: result === 'ok' || result === 'search-down' ? step + 1 : SCAN_STEPS + 1, tries: 0 };
-  await setState(ctx.env.DB, 'daily', next);
+  await setState(ctx.env.DB, 'weekly', next);
 }

@@ -1,10 +1,10 @@
-// Fly-Bean's Worker: finds flights every morning and answers the app. It holds the SerpApi key, so the app never sees it.
+// Fly-Bean's Worker: finds flights every Saturday and answers the app. It holds the SerpApi key, so the app never sees it.
 import type { ErrorReply, FindsReply, RouteReply, ScanReply, Status } from '../../src/live/api';
 import type { FindsFile } from '../../src/logic/finds';
 import { SCAN_STEPS } from './budget';
 import type { Env } from './env';
 import { readAsk, searchRoute } from './route';
-import { buildFinds, dailyRun, runStep } from './scan';
+import { buildFinds, weeklyRun, runStep } from './scan';
 import type { Fetch } from './serpapi';
 import { dayOf, status, type Ctx } from './spend';
 import { getState, setState } from './store';
@@ -85,6 +85,6 @@ export default {
   fetch: (req: Request, env: Env) => handle(req, env),
   async scheduled(event: { scheduledTime: number }, env: Env) {
     if (!env.SERPAPI_KEY) return console.error('SERPAPI_KEY is not set');
-    await dailyRun({ env, now: new Date(event.scheduledTime), fetcher: (url, init) => fetch(url, init) });
+    await weeklyRun({ env, now: new Date(event.scheduledTime), fetcher: (url, init) => fetch(url, init) });
   },
 };

@@ -1,6 +1,6 @@
 // The only way to SerpApi: every search goes through the monthly cap here.
 import type { Problem, Status } from '../../src/live/api';
-import { MONTH_CAP, SCAN_STEPS, searchesLeft, type Quota } from './budget';
+import { MONTH_CAP, SCAN_STEPS, isScanDay, searchesLeft, type Quota } from './budget';
 import type { Env } from './env';
 import { readQuota, search, type Fetch, type Params } from './serpapi';
 import { bookSearch, getState, searchesUsed, setState, uncount } from './store';
@@ -10,8 +10,8 @@ export interface Ctx {
   now: Date;
   fetcher: Fetch;
 }
-export type Kind = 'daily' | 'hand';
-export interface Daily {
+export type Kind = 'weekly' | 'hand';
+export interface Progress {
   day: string;
   step: number; // the next step to run; past SCAN_STEPS = finished
   tries: number;
@@ -36,8 +36,8 @@ async function currentQuota({ env, now, fetcher }: Ctx): Promise<SavedQuota> {
 
 async function left(ctx: Ctx, kind: Kind) {
   const today = dayOf(ctx.now);
-  const [used, daily, saved] = await Promise.all([searchesUsed(ctx.env.DB, today.slice(0, 7)), getState<Daily>(ctx.env.DB, 'daily'), currentQuota(ctx)]);
-  const stepsLeftToday = daily?.day === today ? Math.max(0, SCAN_STEPS + 1 - daily.step) : SCAN_STEPS;
+  const [used, weekly, saved] = await Promise.all([searchesUsed(ctx.env.DB, today.slice(0, 7)), getState<Progress>(ctx.env.DB, 'weekly'), currentQuota(ctx)]);
+  const stepsLeftToday = !isScanDay(today) ? 0 : weekly?.day === today ? Math.max(0, SCAN_STEPS + 1 - weekly.step) : SCAN_STEPS;
   return { used, saved, left: searchesLeft(kind, { today, used, stepsLeftToday, quota: saved.quota }) };
 }
 

@@ -4,7 +4,7 @@ import type { FindsReply, RouteAsk, RouteReply } from '../../src/live/api';
 import { MONTH_CAP, searchesLeft } from '../src/budget';
 import { handle } from '../src';
 import { cheapest, searchRoute } from '../src/route';
-import { buildFinds, dailyRun, runStep } from '../src/scan';
+import { buildFinds, weeklyRun, runStep } from '../src/scan';
 import { dealsParams, readDeals, readFlights } from '../src/serpapi';
 import { status, type Ctx } from '../src/spend';
 import { savePrices, searchesUsed } from '../src/store';
@@ -12,37 +12,37 @@ import { PASSCODE, deal, fakeEnv, fakeSerp, flight, insights, okBody } from './f
 
 const NOW = new Date('2026-12-24T09:00:00Z');
 const at = (days: number, minutes = 0) => new Date(NOW.getTime() + days * 86_400_000 + minutes * 60_000);
-const places = (n: number) => Array.from({ length: n }, (_, i) => deal({ destination_id: `/m/${i}`, name: `City ${i}`, price: 100 + i, outbound_date: `2027-01-${10 + i}`, return_date: `2027-01-${17 + i}` }));
+const places = (n: number) => Array.from({ length: n }, (_, i) => deal({ destination_id: `/m/${i}`, name: `City ${i}`, price: 100 + i, outbound_date: `2027-03-${10 + i}`, return_date: `2027-03-${17 + i}` }));
 const good = { deals: () => okBody({ deals: places(6) }), flights: () => okBody({ best_flights: [flight(100)], price_insights: insights(100) }) };
 const day = async (ctx: Ctx, d: number) => {
-  for (let i = 0; i < 12; i++) await dailyRun({ ...ctx, now: at(d, i * 5) });
+  for (let i = 0; i < 12; i++) await weeklyRun({ ...ctx, now: at(d, i * 5) });
 };
 
 describe('search budget', () => {
-  it('keeps room for every daily scan left this month', () => {
-    const start = (today: string) => searchesLeft('hand', { today, used: 0, stepsLeftToday: 6, quota: null });
-    expect([start('2027-01-01'), start('2027-04-01'), start('2027-02-01')]).toEqual([54, 60, 72]);
+  it('keeps room for every Saturday scan left this month', () => {
+    const start = (today: string) => searchesLeft('hand', { today, used: 0, stepsLeftToday: 0, quota: null });
+    expect([start('2027-01-01'), start('2027-02-01'), start('2027-01-31')]).toEqual([210, 216, 240]); // 5, 4 and 0 Saturdays ahead
   });
-  it('never lets daily scans pass the cap, and believes SerpApi when it has less', () => {
+  it('never lets weekly scans pass the cap, and believes SerpApi when it has less', () => {
     const now = { today: '2027-01-31', used: 238, stepsLeftToday: 0, quota: null };
-    expect(searchesLeft('daily', now)).toBe(2);
-    expect(searchesLeft('daily', { ...now, used: MONTH_CAP })).toBe(0);
-    expect(searchesLeft('daily', { ...now, quota: { left: 1, renews: null } })).toBe(1);
-    expect(searchesLeft('hand', { ...now, used: 100, quota: { left: 20, renews: '2027-02-03' } })).toBe(8);
+    expect(searchesLeft('weekly', now)).toBe(2);
+    expect(searchesLeft('weekly', { ...now, used: MONTH_CAP })).toBe(0);
+    expect(searchesLeft('weekly', { ...now, quota: { left: 1, renews: null } })).toBe(1);
+    expect(searchesLeft('hand', { ...now, used: 100, quota: { left: 20, renews: '2027-02-10' } })).toBe(14); // one Saturday before it renews
   });
   it('stops at 240 even when many requests arrive at once', async () => {
     const serp = fakeSerp(good);
-    const ctx: Ctx = { env: fakeEnv(), now: new Date('2026-12-31T12:00:00Z'), fetcher: serp.fetcher };
-    for (let i = 0; i < 232; i++) await ctx.env.DB.prepare("INSERT INTO searches (at, month, kind, engine) VALUES ('x', '2026-12', 'hand', 'e')").run();
+    const ctx: Ctx = { env: fakeEnv(), now: new Date('2027-01-30T08:00:00Z'), fetcher: serp.fetcher };
+    for (let i = 0; i < 232; i++) await ctx.env.DB.prepare("INSERT INTO searches (at, month, kind, engine) VALUES ('x', '2027-01', 'hand', 'e')").run();
     const results = await Promise.all(Array.from({ length: 10 }, () => runStep(ctx, 1, 'hand')));
     expect(results.filter((r) => r === 'ok')).toHaveLength(2); // 240 - 232 - 6 set aside for today's scan
     expect(serp.calls).toHaveLength(2);
-    await day({ ...ctx }, 7);
-    expect(await searchesUsed(ctx.env.DB, '2026-12')).toBe(MONTH_CAP);
+    await day({ ...ctx }, 37);
+    expect(await searchesUsed(ctx.env.DB, '2027-01')).toBe(MONTH_CAP);
   });
 });
 
-describe('daily scan', () => {
+describe('weekly scan', () => {
   it('runs three deals searches and three checks, then stops', async () => {
     const serp = fakeSerp(good);
     const ctx: Ctx = { env: fakeEnv(), now: NOW, fetcher: serp.fetcher };
@@ -86,9 +86,24 @@ describe('daily scan', () => {
     const ctx: Ctx = { env: fakeEnv(), now: NOW, fetcher: fakeSerp(good).fetcher };
     const seen = { from: 'FLL', to: 'JFK', length: 'weekend' as const, out: '2027-01-15', back: '2027-01-22' };
     for (let d = -14; d < 0; d++) await savePrices(ctx.env.DB, at(d).toISOString(), [{ ...seen, priceCents: 20_000 + d }]);
-    await runStep(ctx, 1, 'daily');
+    await runStep(ctx, 1, 'weekly');
     const { file } = await buildFinds(ctx);
     expect(file!.places[0].options[0].seen).toHaveLength(15);
+  });
+});
+
+describe('a week between scans', () => {
+  it('sets nothing aside on other days, and today\'s steps on a Saturday', async () => {
+    const left = async (now: string) => (await status({ env: fakeEnv(), now: new Date(now), fetcher: fakeSerp().fetcher })).left;
+    expect(await left('2027-01-28T12:00:00Z')).toBe(234); // Thursday, one Saturday ahead
+    expect(await left('2027-01-30T08:00:00Z')).toBe(234); // that Saturday, before its scan
+    expect(await left('2027-01-31T08:00:00Z')).toBe(240);
+  });
+  it('keeps the finds until the next scan, then lets them go', async () => {
+    const ctx: Ctx = { env: fakeEnv(), now: NOW, fetcher: fakeSerp(good).fetcher };
+    await day(ctx, 0);
+    expect((await buildFinds({ ...ctx, now: at(7) })).file!.places).toHaveLength(6);
+    expect((await buildFinds({ ...ctx, now: at(9) })).file).toBeNull();
   });
 });
 

@@ -52,14 +52,14 @@ All program facts live in `src/data/`, not in the logic:
 ## Live prices
 
 ```
-4 AM Florida (5 AM in summer), one search per run
+Saturdays, 4 AM Florida (5 AM in summer), one search per run
   1-3  deals search: weekend, one week, two weeks, from all home airports
   4-6  price check on the best finds without a current one (a check holds 3 days, unless the price moves)
 ```
 
-- **Cap:** 240 searches a month, below SerpApi's 250. Searches by hand can only use what the daily scans won't need: 54, 60 or 72 in a 31, 30 or 28-day month. SerpApi's own counter is read too, and the lower number wins. Failed searches aren't counted.
+- **Cap:** 240 searches a month, below SerpApi's 250. Searches by hand can only use what the weekly scans won't need: at least 210 a month. SerpApi's own counter is read too, and the lower number wins. Failed searches aren't counted.
 - **Private:** the Worker gets routes, dates and home airports. The Chase balance and the points check stay on the device. The Worker address and passcode stay on the device and out of backups.
-- **Price history:** every price seen is saved in D1. After 14 days, Fly-Bean's own history for a route and trip length is used when Google's isn't there. It never earns Great or Unreal.
+- **Price history:** every price seen is saved in D1. After 8 days with a sighting, Fly-Bean's own history for a route and trip length is used when Google's isn't there. It never earns Great or Unreal.
 - **Endpoints**, all with `Authorization: Bearer <passcode>`: `GET /finds` and `GET /status` (no search), `POST /scan` `{step: 1-6}` (one search at most), `POST /route` (one search, two when flexible), `PUT /homes` (no search).
 
 ### Set it up

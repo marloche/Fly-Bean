@@ -48,7 +48,7 @@ export function FindsScreen({
         <Header title="Fly-Bean" sub="Cheap seats, sniffed out" />
         {status === 'loading' && <StateCard kind="loading" says="Hold on, I'm peeking at today's fares." />}
         {status === 'setup' && (
-          <StateCard kind="setup" says="Connect live prices and I'll hunt for cheap flights every morning.">
+          <StateCard kind="setup" says="Connect live prices and I'll hunt for cheap flights every Saturday.">
             <button className="btn pri" onClick={onSettings}>
               Set up live prices
             </button>
@@ -62,7 +62,7 @@ export function FindsScreen({
         )}
         {status === 'ready' && !offline && (
           <>
-            <StateCard kind="setup" says="Connected! I'll look every morning, or right now if you like." />
+            <StateCard kind="setup" says="Connected! I'll look every Saturday, or right now if you like." />
             <LookAgain state={state} />
           </>
         )}
@@ -256,7 +256,7 @@ function LookAgain({ state }: { state: FindsState }) {
   if (state.offline || searchesLeft === null) return null;
   const busy = scanStep !== null;
   const trouble = !busy && state.status === 'ready' && state.trouble && state.trouble !== 'no-searches' && <p className="stale" role="status">{TROUBLE_TEXT[state.trouble]}</p>;
-  if (!busy && searchesLeft < 1) return <p className="again muted small">No searches left to spend this month. I still look every morning.</p>;
+  if (!busy && searchesLeft < 1) return <p className="again muted small">No searches left to spend this month. I still look every Saturday.</p>;
   return (
     <div className="again">
       {trouble}
