@@ -39,3 +39,13 @@ export function fmtAge(iso: string, now = Date.now()): string {
   if (minutes < 48 * 60) return ago(Math.floor(minutes / 60), 'hour');
   return ago(Math.floor(minutes / 1440), 'day');
 }
+
+const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+/** "Fri to Sun", or "Fri" one-way. */
+export function fmtWeekdays(out: string, back: string): string {
+  const name = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return weekday.format(new Date(y, m - 1, d));
+  };
+  return back ? `${name(out)} to ${name(back)}` : name(out);
+}

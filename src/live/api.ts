@@ -47,7 +47,16 @@ export interface RouteAnswer {
   typical: [low: number, high: number] | null;
   history: DayPrice[];
   link: string | null;
+  dates?: RouteDate[]; // a flexible search's cheapest dates, cheapest first
   checked: boolean; // false when the price is the calendar's, not a flight search's
+}
+
+/** One date from the price calendar. */
+export interface RouteDate {
+  out: string;
+  back: string; // empty for one-way
+  priceCents: number;
+  answer?: RouteAnswer; // the app keeps the price check here once it has one
 }
 
 export interface RouteReply {

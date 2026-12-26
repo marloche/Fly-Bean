@@ -60,7 +60,7 @@ Saturdays, 4 AM Florida (5 AM in summer), one search per run
 - **Cap:** 240 searches a month, below SerpApi's 250. Searches by hand can only use what the weekly scans won't need: at least 210 a month. SerpApi's own counter is read too, and the lower number wins. Failed searches aren't counted.
 - **Private:** the Worker gets routes, dates and home airports. The Chase balance and the points check stay on the device. The Worker address and passcode stay on the device and out of backups.
 - **Price history:** every price seen is saved in D1. After 8 days with a sighting, Fly-Bean's own history for a route and trip length is used when Google's isn't there. It never earns Great or Unreal.
-- **Endpoints**, all with `Authorization: Bearer <passcode>`: `GET /finds` and `GET /status` (no search), `POST /scan` `{step: 1-6}` (one search at most), `POST /route` (one search, two when flexible), `PUT /homes` (no search).
+- **Endpoints**, all with `Authorization: Bearer <passcode>`: `GET /finds` and `GET /status` (no search), `POST /scan` `{step: 1-6}` (one search at most), `POST /route` (one search; two when flexible, which also returns the 8 cheapest dates), `PUT /homes` (no search).
 
 ### Set it up
 

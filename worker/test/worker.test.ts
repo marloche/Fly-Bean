@@ -159,7 +159,18 @@ describe('one route', () => {
   });
   it('a weekend leaves on a Friday', () => {
     const days = [{ out: '2027-02-03', back: '', priceCents: 1 }, { out: '2027-02-05', back: '', priceCents: 2 }];
-    expect(cheapest(days, true)?.out).toBe('2027-02-05');
+    expect(cheapest(days, true)[0].out).toBe('2027-02-05');
+  });
+  it('offers 8 cheap dates, cheapest first and at least 3 days apart', () => {
+    const days = Array.from({ length: 60 }, (_, i) => ({ out: at(i).toISOString().slice(0, 10), back: '', priceCents: 10_000 + i * 100 }));
+    const got = cheapest(days, false);
+    expect(got.map((d) => d.priceCents)).toEqual([10_000, 10_300, 10_600, 10_900, 11_200, 11_500, 11_800, 12_100]);
+  });
+  it('sends the other dates along without another search', async () => {
+    const serp = fakeSerp({ ...good, calendar: () => okBody({ prices: [{ outbound_date: '2027-02-03', return_date: '2027-02-10', price: 90 }, { outbound_date: '2027-03-03', return_date: '2027-03-10', price: 95 }] }) });
+    const got = await searchRoute({ env: fakeEnv(), now: NOW, fetcher: serp.fetcher }, { ...ask, flexible: true });
+    expect(got.ok && got.answer?.dates?.map((d) => d.out)).toEqual(['2027-02-03', '2027-03-03']);
+    expect(serp.calls).toHaveLength(2);
   });
 });
 

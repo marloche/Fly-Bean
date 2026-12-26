@@ -1,15 +1,16 @@
 import { useRef, useState } from 'react';
 import type { Cabin, Settings, Trip } from '../logic/types';
-import type { RouteAnswer, RouteAsk } from '../live/api';
+import type { RouteAnswer, RouteAsk, RouteDate } from '../live/api';
 import { TROUBLE_TEXT, troubleOf } from '../live/client';
-import { routeReason, type TripLength } from '../logic/finds';
-import { fmtDate, fmtRange, todayISO } from '../logic/dates';
+import type { TripLength } from '../logic/finds';
+import { todayISO } from '../logic/dates';
 import { describeRoute, findPlace } from '../logic/geo';
-import { centsToText, fmtUsd, parseDollars } from '../logic/money';
+import { centsToText, parseDollars } from '../logic/money';
+import { answerFor, keepAnswer } from '../logic/tripDates';
 import { googleFlightsUrl } from '../logic/links';
 import { Bean, Ext, Header, Icon } from './bits';
-import { stopsText } from './FindBits';
 import { PlacePicker } from './PlacePicker';
+import { TripPrice } from './TripPrice';
 
 export interface Draft {
   id: string | null; // set once compared, so editing updates the same saved trip
@@ -22,6 +23,8 @@ export interface Draft {
   cabin: Cabin;
   cash: string;
   found?: RouteAnswer | null; // the search that filled in the price
+  dates?: RouteDate[]; // the cheap dates a flexible search found for this route
+  budget?: string; // most to pay per person, as typed
 }
 
 export const emptyDraft = (s: Settings): Draft => ({
@@ -64,6 +67,7 @@ const LENGTHS: { id: TripLength; label: string }[] = [
 const POPULAR = ['NYC', 'MCO', 'LAX', 'LAS', 'CUN', 'SJU', 'LON', 'PAR'];
 
 const tripKey = (d: Draft) => [d.from, d.to, d.round, d.depart, d.round ? d.ret : '', d.cabin].join('|');
+const routeKey = (d: Draft) => [d.from, d.to, d.round, d.cabin].join('|');
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
 
 export function TripScreen({
@@ -86,13 +90,16 @@ export function TripScreen({
   const [length, setLength] = useState<TripLength>('week');
   const [searching, setSearching] = useState(false);
   const [searchSays, setSearchSays] = useState('');
+  const [failed, setFailed] = useState(false);
+  const result = useRef<HTMLDivElement>(null);
   const latest = useRef(draft);
   latest.current = draft;
   // A found price belongs to its route, dates and cabin. Change one and it goes.
   const setDraft = (d: Draft) => {
     const moved = tripKey(d) !== tripKey(draft);
     if (moved) setSearchSays('');
-    saveDraft(draft.found && moved ? { ...d, found: null, cash: '' } : draft.found && d.cash !== draft.cash ? { ...d, found: null } : d);
+    const dates = routeKey(d) === routeKey(draft) ? d.dates : [];
+    saveDraft(draft.found && moved ? { ...d, dates, found: null, cash: '' } : { ...d, dates });
   };
   // With no destination yet, the "where to?" search starts open, but without popping the keyboard.
   const [picking, setPickingState] = useState<'from' | 'to' | null>(() => (draft.to ? null : 'to'));
@@ -110,7 +117,19 @@ export function TripScreen({
   const ready = draft.from.length >= 3 && draft.to.length >= 3;
 
   const cost = flexible ? 2 : 1;
-  const find = async () => {
+  const cashCents = parseDollars(draft.cash);
+  const hasPrice = cashCents !== null && cashCents > 0;
+  const budget = parseDollars(draft.budget ?? '') || null;
+  // Prices come from a search. Typing one is only for when a search can't happen.
+  const typing = !draft.found && (!findPrice || searchesLeft === 0 || failed);
+
+  const pickDate = (d: RouteDate) => {
+    const a = answerFor(d, draft.found?.from ?? draft.from, draft.found?.to ?? draft.to);
+    setSearchSays('');
+    saveDraft({ ...draft, depart: a.out, ret: a.back, cash: centsToText(a.priceCents), found: a });
+  };
+
+  const find = async (flexible: boolean) => {
     if (!findPrice || searching) return;
     if (!ready) return setSearchSays('Pick where you are flying from and to first.');
     if (!flexible && (!draft.depart || (draft.round && !draft.ret))) return setSearchSays('Pick your dates, or choose flexible.');
@@ -119,6 +138,7 @@ export function TripScreen({
     const asked = tripKey(draft);
     setSearching(true);
     setSearchSays('');
+    setFailed(false);
     try {
       const a = await findPrice({
         from: airports(draft.from), to: airports(draft.to), cabin: draft.cabin, round: draft.round,
@@ -128,18 +148,19 @@ export function TripScreen({
       if (tripKey(now) !== asked) setSearchSays('You changed the trip while I was looking, so I left the price alone.');
       else if (!a) setSearchSays('No flights found for that. Try other dates.');
       else {
-        saveDraft({ ...now, depart: a.out, ret: a.back, cash: centsToText(a.priceCents), found: a });
-        setFlexible(false);
+        const { dates, ...found } = a;
+        saveDraft({ ...now, depart: a.out, ret: a.back, cash: centsToText(a.priceCents), found, dates: keepAnswer(flexible ? (dates ?? []) : (now.dates ?? []), found) });
         setError('');
+        requestAnimationFrame(() => result.current?.scrollIntoView({ block: 'start' }));
       }
     } catch (e) {
-      setSearchSays(`${TROUBLE_TEXT[troubleOf(e)]} You can still type a price below.`);
+      setFailed(true);
+      setSearchSays(`${TROUBLE_TEXT[troubleOf(e)]}${latest.current.found ? '' : ' You can type a price below for now.'}`);
     }
     setSearching(false);
   };
 
   const compare = () => {
-    const cashCents = parseDollars(draft.cash);
     if (!ready) return setError('Pick where you are flying from and to first.');
     if (cashCents === null || cashCents <= 0) return setError('Type the cash price per person, like 389 or 389.50.');
     if (draft.round && draft.depart && draft.ret && draft.ret < draft.depart) return setError('The return date is before the departure date.');
@@ -234,7 +255,7 @@ export function TripScreen({
 
       {unknown.length > 0 && (
         <p className="note small pad">
-          Fly-Bean doesn't know {unknown.join(' or ')} yet, so it can only price the Chase portal. You can still type in partner prices.
+          Fly-Bean doesn't know {unknown.join(' or ')} yet, so it can only price the Chase portal. You can add miles prices on the next page.
         </p>
       )}
 
@@ -307,73 +328,78 @@ export function TripScreen({
             </button>
           ))}
         </div>
-        {draft.cabin !== 'economy' && <p className="note small">Fly-Bean only estimates economy. For this cabin, type in the prices you find.</p>}
+        {draft.cabin !== 'economy' && <p className="note small">Fly-Bean only estimates points for economy. For this cabin, add the miles prices on the next page.</p>}
       </section>
 
       {findPrice && (
         <section className="part">
-          <button className="btn sec" aria-disabled={searching || searchesLeft === 0} onClick={() => searchesLeft !== 0 && find()}>
+          <label>
+            <span className="label">Budget per person, if you have one</span>
+            <span className="budget">
+              <span aria-hidden="true">$</span>
+              <input className="field num" inputMode="numeric" placeholder="Any price" value={draft.budget ?? ''} onChange={(e) => set('budget', e.target.value)} />
+            </span>
+          </label>
+          <button className={`btn ${hasPrice ? 'sec' : 'pri'}`} aria-disabled={searching || searchesLeft === 0} onClick={() => searchesLeft !== 0 && find(flexible)}>
             <Icon name="search" size={18} /> {searching ? 'Looking…' : flexible ? 'Find the cheapest dates' : 'Find the price'}
           </button>
           <p className="muted small">
-            {searchesLeft === 0 ? 'No searches left to spend this month. Type a price below.' : `Uses ${cost} ${cost === 1 ? 'search' : 'searches'}.${searchesLeft === null ? '' : ` ${searchesLeft} left this month.`}`}
+            {searchesLeft === 0 ? 'No searches left to spend this month. You can type a price below.' : `Uses ${cost} ${cost === 1 ? 'search' : 'searches'}.${searchesLeft === null ? '' : ` ${searchesLeft} left this month.`}`}
           </p>
           {searchSays && (
             <p className="error small" role="alert">
               {searchSays}
             </p>
           )}
-          {draft.found && (
-            <p className="small" role="status">
-              <b className="num">{fmtUsd(draft.found.priceCents)}</b> for {draft.found.back ? fmtRange(draft.found.out, draft.found.back) : fmtDate(draft.found.out)}, {draft.found.from} to {draft.found.to}
-              {draft.found.airline && `, ${draft.found.airline}`}
-              {draft.found.stops !== null && `, ${stopsText(draft.found.stops)}${draft.found.back ? ' way out' : ''}`}. {routeReason(draft.found)}{' '}
-              {draft.found.link && (
-                <Ext href={draft.found.link} className="textlink">
-                  See it on Google Flights
-                </Ext>
-              )}
-            </p>
-          )}
         </section>
       )}
 
-      <section className="part">
-        <label>
-          <span className="hand big-hand">Cash price, per person</span>
-          <span className="price-tag">
-            <span className="hole" aria-hidden="true" />
-            <span className="dollar" aria-hidden="true">$</span>
-            <input
-              className="price num"
-              inputMode="decimal"
-              placeholder="389"
-              value={draft.cash}
-              onChange={(e) => set('cash', e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && compare()}
-            />
-          </span>
-        </label>
-        <p className="muted small">
-          The whole trip's price.{' '}
-          {ready ? (
-            <Ext href={googleFlightsUrl(draft)} className="textlink">
-              Look it up on Google Flights
-            </Ext>
-          ) : (
-            'Pick both ends to look it up on Google Flights.'
-          )}
-        </p>
-      </section>
+      <div ref={result} className="result">
+        {typing ? (
+          <section className="part">
+            <label>
+              <span className="hand big-hand">Type the ticket price, per person</span>
+              <span className="price-tag">
+                <span className="hole" aria-hidden="true" />
+                <span className="dollar" aria-hidden="true">$</span>
+                <input
+                  className="price num"
+                  inputMode="decimal"
+                  placeholder="389"
+                  value={draft.cash}
+                  onChange={(e) => set('cash', e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && compare()}
+                />
+              </span>
+            </label>
+            <p className="muted small">
+              The whole trip's price.{' '}
+              {ready ? (
+                <Ext href={googleFlightsUrl(draft)} className="textlink">
+                  Look it up on Google Flights
+                </Ext>
+              ) : (
+                'Pick both ends to look it up on Google Flights.'
+              )}
+            </p>
+          </section>
+        ) : (
+          hasPrice && (
+            <TripPrice draft={draft} cents={cashCents} budget={budget} canCheck={searchesLeft !== 0} searching={searching} onPick={pickDate} onCheck={() => find(false)} />
+          )
+        )}
+      </div>
 
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <button className="btn pri" onClick={compare}>
-        Compare with points <Icon name="plane" size={18} />
-      </button>
+      {(typing || hasPrice) && (
+        <button className="btn pri" onClick={compare}>
+          Compare with points <Icon name="plane" size={18} />
+        </button>
+      )}
       {draft.id && (
         <button className="btn ghost" onClick={() => setDraft({ ...emptyDraft(settings) })}>
           Start a new trip

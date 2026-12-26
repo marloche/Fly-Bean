@@ -674,3 +674,15 @@ input[type='date'].field { min-width: 0; }
 
 .fine-note { color: var(--good); }
 .grid2[hidden] { display: none; }
+
+.price-tag .per { flex: none; font-size: 0.85rem; line-height: 1.25; text-align: right; color: var(--on-accent); }
+b.price { display: flex; align-items: center; }
+.result .price-tag { margin-bottom: 10px; }
+.budget { display: flex; align-items: center; gap: 8px; }
+.budget .field { max-width: 160px; }
+.result { scroll-margin-top: calc(env(safe-area-inset-top) + 14px); }
+.dates { list-style: none; }
+.dates li + li { border-top: 1px dotted rgba(194, 200, 238, 0.35); }
+.dates button { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dates button.on { background: var(--field); box-shadow: inset 3px 0 0 var(--accent); }
+.dates small { display: block; color: var(--muted); }
