@@ -20,7 +20,7 @@ Inside this repo, the vault's folder and naming rules don't apply, but its safet
 
 ## Conventions
 - Code style: match Penny-Pig and Munch-Meter; logic in `src/logic/` with unit tests, no network calls in tests.
-- Branches and commits: small commits on `main` until the first deploy; feature branches after.
+- Branches and commits: `main` only for now.
 
 <!-- Setup: this assumes the vault is at C:/ObsidianVault. If it moves,
      update the paths above to match.
